@@ -733,6 +733,14 @@ _MOVEMENT = Section(
         # envelope by raising it, so a config edit cannot widen the one safety limit the pack makes
         # dangerous to widen. A 2S pack spans 6.0-8.4 V, hence the ceiling.
         "min_battery_v": FloatSpec(minimum=6.4, maximum=8.4),
+        # The loaded-rail margin (#389). At 0 - the shipped value - the veto judges the reading
+        # in hand only, so this key changes nothing until it is set. Raised, motion is also refused
+        # when the lowest reading of the last two seconds would cross `min_battery_v` plus this,
+        # which is the pack that reads fine at rest and collapses under a gait: on the bench dog the
+        # rail read 7.70 V idle and fell to 7.58 V under servo load. Like the floor it may only
+        # narrow the envelope; the 1.0 V ceiling is a footgun guard, not a safety limit - a typo of
+        # `30` for `0.3` would otherwise refuse every gait with no hint why.
+        "sag_margin_v": FloatSpec(minimum=0.0, maximum=1.0),
     }
 )
 

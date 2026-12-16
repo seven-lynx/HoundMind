@@ -276,7 +276,7 @@ loaded by `kernel/actions.py`, and it selects which limits apply without ever ed
 | 3 | TTL / deadman | Refused past `ttl_ms` (default 300 ms). Every class spends it, an LED included. |
 | 4 | `non_motion` | Accepted here — `rgb`, `sound`, `speak`, `head`, `rpy`. A flat battery must not stop the dog saying the battery is flat. |
 | 5 | Tilt latch | Posture, expression and locomotion refused until a human clears it. Latched from a **valid** IMU only. |
-| 6 | Low voltage | The same three classes refused below `min_battery_v`, and only when the reading is valid. |
+| 6 | Low voltage | The same three classes refused below `min_battery_v`, and only when the reading is valid. With `settings.movement.sag_margin_v` set (`0` by default, so nothing changes until it is), the lowest reading of the last 2 s is judged against `min_battery_v + sag_margin_v` instead and refused as `veto: "sag"` — the loaded rail, which is what #389 measured. |
 | 7 | Obstacle veto | `locomotion`, **forward family** only: the last **valid** distance ≤ `emergency_stop_cm`. |
 | 8 | Speed clamp | `speed` clamped to `max_speed`; the clamp is logged once per session. |
 
@@ -318,10 +318,12 @@ A profile sets cadence and enablement and nothing else: `loop.tick_hz`, `sensors
 `navigation.scan_*` cadence, the `enabled` flag on Pi4/5-only modules, camera backend, and the thermal
 warning thresholds where the board's own behaviour differs. The safety envelope
 (`act/interlock.py::InterlockLimits`: `max_speed`, `emergency_stop_cm`, `tilt_latch_deg`,
-`min_battery_v`) is deliberately **not** user config, so a config edit cannot widen it — with one
-deliberate exception: `settings.movement.min_battery_v` may be **raised** above the compiled
-`MIN_BATTERY_FLOOR_V` (6.4 V), because raising it only narrows the envelope. The schema's
-`minimum` is that floor, so a lower value is a load error rather than a clamp (#208). The shipped
+`min_battery_v`, `sag_margin_v`) is deliberately **not** user config, so a config edit cannot widen
+it — with two deliberate exceptions, both of which only narrow it: `settings.movement.min_battery_v`
+may be **raised** above the compiled `MIN_BATTERY_FLOOR_V` (6.4 V) but never lowered, and
+`settings.movement.sag_margin_v` adds a loaded-rail margin on top of the floor (`0` V ships, so the
+rule is off until it is set; the loader caps it at 1.0 V). The schema's `minimum` is that floor, so a
+lower value is a load error rather than a clamp (#208). The shipped
 file already sits above it at 7.6 V, because a gait took the bench dog's rail down at 7.78 V with the
 pack idle (#292): the constant is the widest the envelope may ever be, not the value this build
 recommends.

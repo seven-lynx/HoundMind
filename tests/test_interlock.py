@@ -12,6 +12,7 @@ import pytest
 
 from houndmind_ai.act.interlock import (
     MIN_BATTERY_FLOOR_V,
+    SAG_WINDOW_S,
     Interlock,
     InterlockLimits,
     interlock_limits_from_settings,
@@ -157,6 +158,88 @@ def test_low_voltage_blocks_motion_and_posture_but_not_non_motion() -> None:
     for action in ("rgb", "sound", "speak", "head", "stop"):
         verdict = interlock.evaluate(Command(action, issued_at=clock()), dog.read())
         assert verdict.accepted is True, action
+
+
+# ------------------------------------------- the loaded-reading veto (#389)
+
+
+def test_a_loaded_dip_refuses_motion_while_the_pack_still_reads_above_the_floor() -> None:
+    """The rail collapsed under load while a single resting reading looked healthy (#389).
+
+    The bench pack held 7.70 V idle and fell to 7.58 V the moment the servos drew: above the 6.4 V
+    compiled floor and above the shipped 7.6 V, so the reading-in-hand veto can never see it. With
+    `sag_margin_v` set, the dip is the evidence, and the refusal carries both numbers.
+    """
+    interlock, clock, dog = make(InterlockLimits(min_battery_v=7.6, sag_margin_v=0.1))
+    dog.set_distance(100.0)
+    dog.set_battery(7.8)
+    assert interlock.evaluate(Command("forward", issued_at=clock()), dog.read()).accepted is True
+
+    clock.t += 0.1
+    dog.set_battery(7.65)  # the gait draws the rail down, but not below the floor
+    dipped = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+
+    assert dipped.accepted is False
+    assert dipped.veto == "sag"
+    assert "7.65 V" in dipped.detail  # the loaded reading
+    assert "7.70 V" in dipped.detail  # 7.6 floor + 0.1 margin, the budget it would cross
+    assert 7.65 > interlock.limits.min_battery_v  # the plain floor would not have fired
+
+    # The escape hatch and the dog's ability to complain still work.
+    for action in ("stop", "rgb", "speak"):
+        verdict = interlock.evaluate(Command(action, issued_at=clock()), dog.read())
+        assert verdict.accepted is True, action
+
+
+def test_the_loaded_evidence_expires_with_the_window() -> None:
+    """A dip that is over must stop vetoing, or a recovered pack could never walk again."""
+    interlock, clock, dog = make(InterlockLimits(min_battery_v=7.6, sag_margin_v=0.1))
+    dog.set_distance(100.0)
+    dog.set_battery(7.65)
+    assert interlock.evaluate(Command("forward", issued_at=clock()), dog.read()).veto == "sag"
+
+    clock.t += SAG_WINDOW_S + 0.1
+    dog.set_battery(7.8)
+    recovered = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+
+    assert recovered.accepted is True
+
+
+def test_the_margin_ships_off_and_changes_nothing() -> None:
+    """`movement.sag_margin_v` at 0 is the shipped value: the same trace is accepted."""
+    interlock, clock, dog = make(InterlockLimits(min_battery_v=7.6))
+    dog.set_distance(100.0)
+    dog.set_battery(7.65)
+    verdict = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+
+    assert verdict.accepted is True
+
+
+def test_the_margin_is_headroom_the_pack_has_to_show_at_rest() -> None:
+    """Setting a margin raises the effective floor by that much, and says so as `sag`.
+
+    A pack that reads inside the band has no room for the dip the margin exists to survive, and
+    the refusal names the reading, the floor and the margin rather than pretending it is the floor.
+    """
+    interlock, clock, dog = make(InterlockLimits(min_battery_v=7.6, sag_margin_v=0.2))
+    dog.set_distance(100.0)
+    dog.set_battery(7.65)
+    verdict = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+
+    assert verdict.accepted is False
+    assert verdict.veto == "sag"
+    assert "7.65 V" in verdict.detail
+    assert "7.80 V" in verdict.detail
+
+
+def test_an_invalid_reading_is_not_sag_evidence() -> None:
+    """A sensor that did not answer must neither veto nor authorise on the sag rule."""
+    interlock, clock, dog = make(InterlockLimits(min_battery_v=7.6, sag_margin_v=0.2))
+    dog.set_distance(100.0)
+    dog.set_battery(None)
+    verdict = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+
+    assert verdict.accepted is True
 
 
 def test_speed_is_clamped_to_the_board_limit() -> None:
@@ -349,4 +432,22 @@ def test_the_other_limits_stay_compiled_in() -> None:
 
     assert limits.max_speed == InterlockLimits().max_speed
     assert limits.emergency_stop_cm == InterlockLimits().emergency_stop_cm
+
+
+def test_the_sag_margin_ships_at_zero_and_is_read_from_the_same_section() -> None:
+    """#389's key: off by default, and only a margin when it is a non-negative number."""
+    assert interlock_limits_from_settings({}).sag_margin_v == 0.0
+    assert interlock_limits_from_settings({"movement": {"sag_margin_v": 0.4}}).sag_margin_v == 0.4
+    limits = interlock_limits_from_settings(
+        {"movement": {"min_battery_v": 7.6, "sag_margin_v": 0.3}}
+    )
+    assert (limits.min_battery_v, limits.sag_margin_v) == (7.6, 0.3)
+
+
+@pytest.mark.parametrize("raw", [-0.1, "lots", None, float("nan"), []])
+def test_an_unusable_margin_leaves_the_veto_off(raw) -> None:
+    """A negative margin would ask the veto to accept a rail below the floor it protects."""
+    limits = interlock_limits_from_settings({"movement": {"sag_margin_v": raw}})
+
+    assert limits.sag_margin_v == 0.0
 

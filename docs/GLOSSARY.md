@@ -40,7 +40,7 @@ points at, that file is the one with the bug.
 | **gateway** | `motion_gateway`: ranks the intents, runs the winner through the interlock, publishes `motion_command`. |
 | **interlock** | The non-optional veto layer between a decision and a servo (`act/interlock.py`). Refuses on tilt, obstacle, low battery, mode, or an expired command. |
 | **deadman** | A command's expiry. A motion command not refreshed in time is refused, so a dropped connection cannot leave the dog walking. |
-| **veto** | The reason a command did not run: `obstacle`, `tilt`, `low_voltage`, `mode`, `expired`. |
+| **veto** | The reason a command did not run: `obstacle`, `tilt`, `low_voltage`, `sag`, `mode`, `expired`. |
 | **latched** | A condition that stays true until explicitly cleared — e.g. `tilt_latched` after the dog was picked up. |
 | **action** | One named thing the dog can do, from the repertoire. Its *class* decides how much interlock applies. |
 

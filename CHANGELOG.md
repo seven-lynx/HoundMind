@@ -10,6 +10,16 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **A battery veto that reads the rail under load, not the idle voltage at rest** — a pack can hold
+  7.70 V standing still and fall to 7.58 V the moment the servos draw, which is above the 6.4 V floor
+  and above the shipped 7.6 V, so a reading-in-hand veto never fires and the dog walks on a rail that
+  is already collapsing (#389). `movement.sag_margin_v` ships at `0.0`, which leaves the veto exactly
+  as it was; raise it and `act/interlock.py` also keeps the last two seconds of readings — the gateway
+  asks the interlock once per tick while a gait runs, so that window is the loaded rail rather than the
+  idle value — and refuses motion when the lowest of them would cross `min_battery_v` plus the margin,
+  as `veto: "sag"` with both numbers in the detail. Two seconds, not more: a dip that is over stops
+  vetoing, and an idle dog starts from nothing. Like the floor it can only tighten the envelope, and
+  the loader caps it at `1.0` V.
 - **A settings file can be checked against the runtime's schema without the dog** — a config the loader
   refuses is a runtime that does not start, and the two ways to find out were to boot the dog or to
   PATCH a live one, with `python -m houndmind_ai --dry-run` answering it only by importing the whole

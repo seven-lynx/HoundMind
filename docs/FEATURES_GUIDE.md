@@ -117,6 +117,15 @@ the bench dog rebooted twice under the eight-leg gait with the pack idle at 7.78
 `get_throttled` latched at `0x50000` (#292), so the default stops a doomed walk instead of leaving it
 to whoever is watching.
 
+The floor judges the reading in hand, and a pack can read fine at rest and still collapse the moment
+the servos draw: the bench dog held 7.70 V idle and fell to 7.58 V under load (#389). So there is a
+second, opt-in rule. `movement.sag_margin_v` ships at `0.0`, which leaves the veto exactly as it was;
+raise it and motion is refused when the **lowest** reading of the last two seconds would cross
+`min_battery_v` plus that margin, with the refusal naming both numbers (`veto: "sag"`). Two seconds
+because the gateway asks the interlock once per tick while a gait runs, so that window holds the rail
+under load rather than the idle value; a dip that is over stops vetoing, and an idle dog starts from
+nothing. Like the floor it can only tighten the envelope, and the loader caps it at `1.0` V.
+
 **Disable:** `modules.hal_motors.enabled = false`
 
 ---
