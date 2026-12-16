@@ -4,6 +4,12 @@ Release: v2026.11.16
 
 HoundMind is a unified AI control framework for the SunFounder PiDog. Simulation mode is no longer supported; all features require real PiDog hardware. PackMind and CanineCore are now a single system.
 
+## Status
+
+![progress](docs/badges/progress.svg)
+
+The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI refuses a stale image.
+
 ## Current scope
 - Target hardware: **Raspberry Pi 4 and 5** (recommended: Raspberry Pi OS Lite, no desktop). Pi 3 support was dropped in the 2026.11 refactor; `v2026.01.18` is the last release that runs on one.
 - Simulation mode is not supported; all features require real hardware.

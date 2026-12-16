@@ -13,7 +13,8 @@ venv/
 
 # Local git hooks and dev scripts
 .githooks/
-scripts/
+scripts/*
+!scripts/badges.mjs
 
 # Editor settings
 .vscode/
