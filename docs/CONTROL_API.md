@@ -481,7 +481,7 @@ Three rules the table implies, and a client should not have to discover:
    with the action named. `stop` is never vetoed, in any mode, from any class.
 
 A `409` carries the reason, so a client shows `veto` rather than guessing: `veto: "unknown_action"`,
-`"expired"`, `"tilt"`, `"low_voltage"`, `"obstacle"` or `"mode"` ([§4](#4-state-snapshot) documents the state snapshot
+`"expired"`, `"tilt"`, `"low_voltage"`, `"sag"`, `"obstacle"` or `"mode"` ([§4](#4-state-snapshot) documents the state snapshot
 the same refusals appear in).
 
 `GET /api/v1/repertoire` is the honest menu: every action *this* device can run, so a client renders
@@ -695,7 +695,7 @@ chosen as a fallback.
 none won) or `silent` (nothing asked) — the same vocabulary `actuators.verdict` uses, so a client and
 a record cannot describe one tick differently.
 `vetoes` names every intent that lost and why, where `reason` is the interlock's own veto
-(`obstacle`, `tilt`, `low_voltage`, `expired`, `unknown_action`) or `mode`/`precedence`/`mode_change`
+(`obstacle`, `tilt`, `low_voltage`, `sag`, `expired`, `unknown_action`) or `mode`/`precedence`/`mode_change`
 for an intent the mode policy dropped, a higher rank displaced, or a mode change withdrew;
 `inputs` carries the readings the decision used,
 **with their validity flags**. It is `null` until the gateway's first tick. `confidence` is `null` —

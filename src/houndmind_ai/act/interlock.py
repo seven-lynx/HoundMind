@@ -15,7 +15,10 @@ never edits a limit — it only selects which of them apply. Checks, in order:
    colour request is as wrong as a stale gait.
 4. ``non_motion`` → accepted here. A dog at 6.3 V must still be able to whine about it.
 5. Tilt beyond the latch threshold → refused until cleared.
-6. Low battery → refused.
+6. Low battery → refused: the reading in hand below ``min_battery_v``, or — once
+   ``movement.sag_margin_v`` is set — the lowest reading of the last ``SAG_WINDOW_S`` below
+   ``min_battery_v`` plus that margin. The second is the *loaded* rule, for the pack that reads
+   fine at rest and collapses under a gait (#389).
 7. ``locomotion`` with a last *valid* distance at or below the emergency distance → refused — the
    *forward family* only (`FORWARD_ACTIONS`): retreat and turn-in-place are what get the dog out of
    that situation, so blocking them at 8 cm would freeze it against the obstacle.
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -43,6 +47,7 @@ __all__ = [
     "Interlock",
     "InterlockLimits",
     "MIN_BATTERY_FLOOR_V",
+    "SAG_WINDOW_S",
     "interlock_limits_from_settings",
 ]
 
@@ -55,22 +60,40 @@ __all__ = [
 # down at 7.85 V twice (#292). Do not lower this constant to make a tired pack walk.
 MIN_BATTERY_FLOOR_V = 6.4
 
+# How long one battery reading stays evidence for the sag veto. The gateway calls `evaluate` once
+# per tick, so during a gait two seconds is a gait's worth of loaded rail - which is the whole
+# point of the window: the reading that matters is the one taken while the servos are drawing, not
+# the idle value that made the pack look healthy. Time-bound rather than count-bound, so a slow
+# loop widens the sample spacing instead of the memory, and a dip that is over stops vetoing.
+SAG_WINDOW_S = 2.0
+
 
 def interlock_limits_from_settings(settings: Any) -> InterlockLimits:
     """The envelope this runtime runs with, from settings plus the compiled floor (#208).
 
-    Only the battery floor is configurable, and only upwards. The other four limits stay compiled in:
-    they describe the hardware (`max_speed`, the geometry of the obstacle rule), not the pack a user
-    happens to have fitted.
+    Two battery limits are configurable, and only upwards: the floor, and the sag margin that
+    widens it for a *loaded* reading (#389). The other three stay compiled in: they describe the
+    hardware (`max_speed`, the geometry of the obstacle rule), not the pack a user happens to have
+    fitted.
 
-    A value below the floor - or one that is not a number at all - is replaced by the floor with one
-    warning. The schema refuses such a value at load, so this is the second line of defence for a
-    caller that builds a runtime without validation.
+    A value that is out of range - or not a number at all - is replaced by the compiled default
+    with one warning. The schema refuses such a value at load, so this is the second line of
+    defence for a caller that builds a runtime without validation.
     """
     section = settings.get("movement") if isinstance(settings, dict) else None
-    raw = section.get("min_battery_v") if isinstance(section, dict) else None
+    if not isinstance(section, dict):
+        section = {}
+    return InterlockLimits(
+        min_battery_v=_battery_floor(section),
+        sag_margin_v=_sag_margin(section),
+    )
+
+
+def _battery_floor(section: dict[str, Any]) -> float:
+    """`movement.min_battery_v`, or the compiled floor when it would widen the veto."""
+    raw = section.get("min_battery_v")
     if raw is None:
-        return InterlockLimits()
+        return MIN_BATTERY_FLOOR_V
     try:
         value = float(raw)
     except (TypeError, ValueError):
@@ -79,25 +102,53 @@ def interlock_limits_from_settings(settings: Any) -> InterlockLimits:
             raw,
             MIN_BATTERY_FLOOR_V,
         )
-        return InterlockLimits()
+        return MIN_BATTERY_FLOOR_V
     if value != value or value < MIN_BATTERY_FLOOR_V:
         logger.warning(
             "movement.min_battery_v=%r would widen the battery veto; using the %.2f V floor",
             raw,
             MIN_BATTERY_FLOOR_V,
         )
-        return InterlockLimits()
-    return InterlockLimits(min_battery_v=value)
+        return MIN_BATTERY_FLOOR_V
+    return value
+
+
+def _sag_margin(section: dict[str, Any]) -> float:
+    """`movement.sag_margin_v`, or 0.0 - which switches the loaded-reading rule off entirely.
+
+    Only a non-negative number is a margin. Anything else is dropped to 0.0 with one warning
+    rather than guessed at, because a negative value would ask the veto to accept a rail below
+    the floor it exists to protect.
+    """
+    raw = section.get("sag_margin_v")
+    if raw is None:
+        return 0.0
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        logger.warning("movement.sag_margin_v=%r is not a number; the sag veto stays off", raw)
+        return 0.0
+    if value != value or value < 0.0:
+        logger.warning("movement.sag_margin_v=%r is not a margin; the sag veto stays off", raw)
+        return 0.0
+    return value
 
 
 @dataclass(frozen=True)
 class InterlockLimits:
-    """Per-board safety envelope. Loaded from the board profile, never from user config."""
+    """Per-board safety envelope.
+
+    Every field ships at the value the board needs; the two battery limits are the only ones a
+    `settings.movement` key may replace, and only by narrowing (#208, #389).
+    """
 
     max_speed: int = 200
     emergency_stop_cm: float = 12.0
     tilt_latch_deg: float = 45.0
     min_battery_v: float = MIN_BATTERY_FLOOR_V
+    # 0.0 switches the loaded-reading rule off, which is what lets `movement.sag_margin_v` ship
+    # behaviour-neutral: with no margin the veto judges the reading in hand only, exactly as before.
+    sag_margin_v: float = 0.0
 
 
 class Interlock:
@@ -114,6 +165,8 @@ class Interlock:
         self._repertoire = repertoire or Repertoire.builtin()
         self._tilt_latched = False
         self._clamp_reported = False
+        # (timestamp, volts) for the last SAG_WINDOW_S, oldest first.
+        self._sag_samples: deque[tuple[float, float]] = deque()
 
     # ---- state -------------------------------------------------------------
 
@@ -187,18 +240,30 @@ class Interlock:
                 detail="dog is tilted; right it and clear the latch",
             )
 
-        if (
-            snapshot.battery_valid
-            and snapshot.battery_v is not None
-            and snapshot.battery_v < self.limits.min_battery_v
-        ):
-            return Verdict(
-                accepted=False,
-                action=action,
-                params=params,
-                veto="low_voltage",
-                detail=f"{snapshot.battery_v:.2f} V below {self.limits.min_battery_v:.2f} V",
-            )
+        if snapshot.battery_valid and snapshot.battery_v is not None:
+            volts = snapshot.battery_v
+            if volts < self.limits.min_battery_v:
+                return Verdict(
+                    accepted=False,
+                    action=action,
+                    params=params,
+                    veto="low_voltage",
+                    detail=f"{volts:.2f} V below {self.limits.min_battery_v:.2f} V",
+                )
+            sagged = self._loaded_low(now, volts)
+            if sagged is not None:
+                budget = self.limits.min_battery_v + self.limits.sag_margin_v
+                return Verdict(
+                    accepted=False,
+                    action=action,
+                    params=params,
+                    veto="sag",
+                    detail=(
+                        f"{sagged:.2f} V in the last {SAG_WINDOW_S:.0f} s would cross "
+                        f"{budget:.2f} V ({self.limits.min_battery_v:.2f} V floor + "
+                        f"{self.limits.sag_margin_v:.2f} V margin)"
+                    ),
+                )
 
         # The obstacle rule is the forward family, not the whole locomotion class: `backward` and
         # the turns are how the dog gets out of a corner, and a turn-in-place refused at 8 cm is a
@@ -215,6 +280,26 @@ class Interlock:
                 )
 
         return self._clamp(action, params)
+
+    def _loaded_low(self, now: float, volts: float) -> float | None:
+        """Record one valid reading; answer the loaded low when the sag rule fires (#389).
+
+        The window is what makes this a *loaded* rule: the gateway asks the interlock once per tick
+        while a gait runs, so the readings behind the next command are the rail under servo load
+        rather than the idle value that made the pack look healthy. Two seconds bounds the memory,
+        so an idle dog starts from nothing and a dip that is over stops vetoing. With
+        `sag_margin_v` at 0 there is no rule to fire and the window is not consulted - which is
+        exactly why the key can ship behaviour-neutral.
+        """
+        horizon = now - SAG_WINDOW_S
+        while self._sag_samples and self._sag_samples[0][0] <= horizon:
+            self._sag_samples.popleft()
+        self._sag_samples.append((now, volts))
+        if self.limits.sag_margin_v <= 0.0:
+            return None
+        loaded = min(value for _, value in self._sag_samples)
+        budget = self.limits.min_battery_v + self.limits.sag_margin_v
+        return loaded if loaded < budget else None
 
     def _clamp(self, action: str, params: dict[str, object]) -> Verdict:
         if "speed" not in params:

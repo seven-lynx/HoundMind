@@ -65,6 +65,7 @@ does not answer it, the last column names the document that will.
 | `409` with `veto: "mode"` | the runtime is in `rest`, which refuses client motion | `POST /api/v1/mode` with `{"mode": "idle"}` |
 | `409` with `veto: "expired"` | the deadman ran out before the command was refreshed | send it again; a held command must be refreshed |
 | `409` with `veto: "low_voltage"` | the battery is below the floor | charge it — a sagging battery under load is how a servo cooks |
+| `409` with `veto: "sag"` | `movement.sag_margin_v` is set and the pack dipped under load inside the last two seconds, though it reads fine at rest | charge it, or lower `sag_margin_v` toward `0` if the margin is stricter than this pack needs |
 | commands accepted, nothing moves | `hal_motors` or `motion_gateway` is disabled | check both under `modules` in `config/settings.jsonc` |
 | servos jitter or buzz | speed too high for the load, or offsets were overwritten | lower `speed`, reduce `steps`, verify the offsets (`docs/HOUNDMIND_PROGRAMMING_GUIDE.md` [§9](HOUNDMIND_PROGRAMMING_GUIDE.md#9-calibration-workflow)) |
 | a routine stops halfway with `state: refused` | a step was vetoed and the run ended rather than skipping it | `veto` names the reason (`docs/ROUTINES.md` [§"How it plays"](ROUTINES.md#how-it-plays)) |

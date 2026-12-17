@@ -14,7 +14,7 @@ ring that keeps the last few seconds of them. Seven rules ride on it.
 2. **`confidence` is `None`, never `0.0`, when nothing measured it.** The same rule the rest of
    the runtime follows for a sensor that did not answer.
 3. **A refusal keeps its reason.** `Refusal.reason` is the interlock's own `veto` string
-   (``obstacle``, ``tilt``, ``low_voltage``, ``expired``, ``unknown_action``) or one of three
+   (``obstacle``, ``tilt``, ``low_voltage``, ``sag``, ``expired``, ``unknown_action``) or one of three
    words this module adds: ``mode`` for an intent the mode policy dropped before ranking,
    ``precedence`` for one the interlock accepted and a higher rank then displaced, and
    ``mode_change`` for an autonomy intent the gateway withdrew because `runtime_mode` moved.
