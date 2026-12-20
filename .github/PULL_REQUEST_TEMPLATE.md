@@ -1,39 +1,53 @@
-## Summary
+## What
 
-<!--
-What changed and why, in one or two sentences. Name the issues it resolves: "Closes #<n>".
+<!-- One bullet per step the branch carries: `<id>: <title>`. Then one sentence on what a
+user sees that they did not see before. Files are named under Docs, not here. -->
 
-GitHub closes an issue only on a merge into the default branch, so a pull request based on
-anything other than `main` - a stacked pull request - closes nothing, whatever that line says.
-List the issues it leaves open here, and close them by hand when the squash lands, quoting the
-squash commit hash.
--->
+## Why
+
+<!-- The segment page's opening prose, and only when every step of that segment is finished.
+Half a segment's reason is a claim the branch does not carry. Otherwise one line:
+Owed: Why - <what is still open>. -->
+
+## Steps
+
+<!-- The commits the branch carries, in order, each with the id it ended:
+- 45-body/01-skeleton: The body is the steps, and the proof under each -->
 
 ## Verification
 
-- [ ] `python -m ruff check src` — clean
-- [ ] `$env:PYTHONPATH='src'; python -m pytest -q` — <n> passed, <n> skipped
-- [ ] `mypy src --ignore-missing-imports` — clean
-- [ ] device: <what was run on the Pi, or "not run — needs hardware">
+<!-- Each step's Verify: command, its exit, and the counts it printed, copied from the done
+event's evidence. Red-first counts belong here too. A check not run - a device, a release-time
+proof - says so and says why. -->
+
+## Behavior
+
+<!-- What a user or caller sees differently, stated so a reviewer can try it. Where the show
+cannot prove it: Owed: Behavior - <what was not exercised, and how a person would>. -->
+
+## Docs
+
+<!-- The .md paths under origin/<base>..HEAD, or `none`. A doc the change made stale that is not
+in this diff: Owed: Docs - <path> - <what it still says>. -->
+
+## Refs
+
+<!-- Issues this closes (`Closes #123`), the lane a project uses (`Lane: fork`), and a stacked
+PR's base (`Stacked on #263`). -->
 
 ## Motion impact
 
-<!-- One of: none / dry-run only / commands servos -->
+<!-- One of: none / dry-run only / commands servos. -->
 
 ## Authorship
 
-<!--
-Everything in this repository is published under a human name, and the record has to read that
-way. Before opening the pull request:
+<!-- Everything in this repository is published under a human name. Before opening the PR:
+- author and committer of every commit are your own Git identity; no tool/model trailer;
+- the title, this description, and any comment say nothing about how the text was produced;
+- no token, WiFi credential, or device hostname appears in the diff or description;
+- the branch lives on this repository, not a fork. -->
 
-- the author and committer of every commit are your own Git identity, and the message carries no
-  trailer crediting a tool or a model;
-- the title, this description, and any review comment or reply say nothing about how the text
-  was produced;
-- no token, WiFi credential or device hostname appears in the diff or the description;
-- the branch lives on this repository rather than on a fork — a pull request opened from a fork
-  is published under the fork owner, and nothing here can correct that afterwards.
+## Ruling
 
-A reviewer sends the pull request back if any of that is not true, and rewording a message is
-cheaper than rewriting history.
--->
+<!-- A question the plan left open, quoted from the last note that asked for one. A body that
+carries this line is refused by `gate --merge` until a person answers it. -->
