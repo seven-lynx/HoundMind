@@ -15,12 +15,12 @@ logger = logging.getLogger(__name__)
 
 
 class IdentityForgetter:
-    """The one thing `DELETE /api/v1/people/{id}` is allowed to do (P4 PL7).
+    """The whole of what the people routes may do to enrolled faces (P4 PL7, #431).
 
     Published under `identity_admin` while the module runs, and nothing else — a route that could
     reach `FaceRecognitionModule` itself could reach `_recognizer` and `_known_embeddings`, and a
-    forget would then be one of many things a caller might do to biometric data. One method is the
-    whole contract.
+    forget would then be one of many things a caller might do to biometric data. Two methods are
+    the whole contract: forget one person, or clear the roster.
     """
 
     def __init__(self, module: FaceRecognitionModule, context: Any) -> None:
@@ -30,6 +30,26 @@ class IdentityForgetter:
     def forget(self, person_id: str) -> dict[str, str] | None:
         """Remove every reference face filed under `person_id`; `None` if nobody matches."""
         return self._module.forget(person_id, self._context)
+
+    def clear(self) -> list[dict[str, str]]:
+        """Remove every enrolled person; `[]` when the roster is already empty (#431)."""
+        return self._module.clear(self._context)
+
+
+def _unique_people(names: list[Any]) -> list[dict[str, str]]:
+    """Slug-collapse raw names into the sorted `[{id, name}]` the roster publishes.
+
+    One rule for both the roster and a bulk clear, so the list a clear reports as removed is the
+    list a client saw before it (#431).
+    """
+    people: dict[str, dict[str, str]] = {}
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            continue
+        key = slug(name)
+        if key and key not in people:
+            people[key] = {"id": key, "name": name}
+    return [people[key] for key in sorted(people)]
 
 
 class FaceRecognitionModule(Module):
@@ -275,19 +295,12 @@ class FaceRecognitionModule(Module):
         else:
             names, path = [], None
 
-        people: dict[str, dict[str, str]] = {}
-        for name in names:
-            if not isinstance(name, str) or not name.strip():
-                continue
-            key = slug(name)
-            if key and key not in people:
-                people[key] = {"id": key, "name": name}
         context.set(
             "identity_roster",
             {
                 "backend": self.backend,
                 "path": str(path) if path is not None else None,
-                "people": [people[key] for key in sorted(people)],
+                "people": _unique_people(names),
                 # The last enrolment's outcome, so `POST /api/v1/people` can answer `202` and still
                 # let a client learn why nothing appeared in `people` (P4 PL9).
                 "last_enroll": self._last_enroll,
@@ -437,6 +450,43 @@ class FaceRecognitionModule(Module):
             return {"id": wanted, "name": doomed[0]}
 
         return None
+
+    def clear(self, context) -> list[dict[str, str]]:
+        """Remove every enrolled person in one locked pass; `[]` when the roster is empty (#431).
+
+        One lock rather than a loop of `forget` calls: a privacy reset that fails halfway leaves the
+        store half-cleared. The two backends are emptied where their identities live, exactly as a
+        single forget does; the OpenCV empty case retires the trained model through
+        `_retrain_locked`.
+        """
+        with self._identity_lock:
+            return self._clear_locked(context)
+
+    def _clear_locked(self, context) -> list[dict[str, str]]:
+        if self.backend == "face_recognition":
+            removed = _unique_people(list(self._known_names))
+            if not removed:
+                return []
+            self._known_names = []
+            self._known_embeddings = []
+            self._save_embeddings_locked()
+            self._publish_roster_locked(context)
+            return removed
+
+        if self.backend == "opencv":
+            names = list(self._label_map.values())
+            removed = _unique_people(names)
+            if not removed:
+                return []
+            if self._dataset_dir is not None:
+                for name in names:
+                    shutil.rmtree(self._dataset_dir / name, ignore_errors=True)
+            self._label_map = {}
+            self._retrain_locked()
+            self._publish_roster_locked(context)
+            return removed
+
+        return []
 
     def _retrain_locked(self) -> None:
         """Rebuild LBPH from the images that remain, or retire it when none do.

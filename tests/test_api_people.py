@@ -500,6 +500,55 @@ def test_an_unknown_person_is_not_an_error_and_writes_nothing(tmp_path) -> None:
     assert (tmp_path / "dataset" / "Alex" / "1.png").read_bytes() == before
 
 
+def test_clearing_the_roster_empties_the_store_and_the_roster(tmp_path) -> None:
+    """#431: one call removes every person, and reports the roster it removed."""
+    plane, module = identity_plane(tmp_path, names=("Alex Kim", "Alex  Kim", "Sam"))
+    admin = plane.context.get("identity_admin")
+
+    removed = admin.clear()
+
+    assert removed == [
+        {"id": "alex_kim", "name": "Alex Kim"},
+        {"id": "sam", "name": "Sam"},
+    ]
+    assert names_on_disk(tmp_path / "face_references.json") == []
+    assert module._known_names == []
+    assert published(plane.context)["people"] == []
+
+
+def test_clearing_an_empty_roster_returns_nothing_and_writes_nothing(tmp_path) -> None:
+    """An empty roster is a no-op, not a rewrite of the file behind it."""
+    plane, _ = identity_plane(tmp_path, names=())
+    admin = plane.context.get("identity_admin")
+    path = tmp_path / "face_references.json"
+    before = path.read_bytes()
+
+    assert admin.clear() == []
+    assert path.read_bytes() == before
+    assert published(plane.context)["people"] == []
+
+
+def test_clearing_an_opencv_roster_removes_the_dataset_and_retires_the_model(tmp_path) -> None:
+    """The bulk clear matches forgetting the last person: images, model, map and recognizer go."""
+    module = opencv_module(tmp_path, people=("Alex", "Sam"))
+    context = DummyContext()
+    module._publish_roster(context)
+    old_recognizer = module._recognizer
+
+    removed = module.clear(context)
+
+    assert removed == [{"id": "alex", "name": "Alex"}, {"id": "sam", "name": "Sam"}]
+    assert not (tmp_path / "dataset" / "Alex").exists()
+    assert not (tmp_path / "dataset" / "Sam").exists()
+    assert not module._model_path.exists()
+    assert json.loads(module._label_map_path.read_text(encoding="utf-8")) == {}
+    assert module._label_map == {}
+    assert module._recognizer is not old_recognizer
+    assert isinstance(module._recognizer, FakeRecognizer)
+    assert not module._recognizer.trained
+    assert published(context)["people"] == []
+
+
 def test_a_configured_path_expands_home() -> None:
     """#104: `~` must not become a literal directory inside the install tree."""
     module = FaceRecognitionModule("face_recognition")
