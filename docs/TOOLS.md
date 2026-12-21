@@ -837,7 +837,8 @@ Five errors and three notes, each naming the channel it was found on:
 - **`not_numeric`** — a value that is not a number of degrees, `true` included (it coerces to `1.0`).
 - **`missing_section`** — no `last_result` object, which `calibration/workflow.py:176` always writes, so
   the workflow did not write this file and `hal/motors.py:618` reads no trim out of it.
-- **`malformed_json`** — the file is not JSON at all.
+- **`malformed_json`** — the file is not JSON at all. A UTF-8 BOM is accepted, matching the boot
+  reader.
 - **`not_calibrated`** (note) — the file does not exist. An uncalibrated dog is legal, so this exits `0`.
 - **`partial_trim`** (note) — fewer than twelve channels. `hal/iface.py:238-245` makes a joint whose value
   could not be read *absent* rather than `0.0`, so a short map is how a half-read trim looks, not a

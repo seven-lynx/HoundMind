@@ -235,7 +235,7 @@ def validate(path: Path, as_json: bool = False) -> int:
         ]
     else:
         try:
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")
         except OSError as exc:
             print(f"cannot read {path}: {exc}")
             return 2

@@ -15,6 +15,7 @@ from houndmind_ai.calibration.workflow import CalibrationModule
 from houndmind_ai.hal.fake import FakeDogHAL
 from houndmind_ai.hal.iface import LEG_SERVO_NAMES
 from houndmind_ai.hal.module import HalModule
+from houndmind_ai.hal.motors import MotorModule
 
 
 class DummyContext:
@@ -139,6 +140,25 @@ def test_an_api_request_carries_an_id_so_the_same_read_can_run_twice(tmp_path) -
     assert second is not first
     assert second["request_id"] == "b2"
     assert hal.offsets_applied == [], "two reads are still reads"
+
+
+def test_a_calibration_file_with_a_utf8_bom_is_applied_at_boot(tmp_path) -> None:
+    """PowerShell 5.1 and several editors save a hand-edited trim with a BOM (#438)."""
+    path = tmp_path / "calibration.json"
+    payload = {"last_result": {"servo_zero_offsets": {"lf_shoulder": 3.0}}}
+    path.write_text(json.dumps(payload), encoding="utf-8-sig")
+    dog = fake_with_trim()
+    settings = settings_for(tmp_path)
+    settings["calibration"]["auto_apply_servo_offsets"] = True
+    ctx = DummyContext(settings)
+    ctx.set("hal", dog)
+    module = MotorModule("hal_motors")
+
+    module.start(ctx)
+    try:
+        assert dog.offsets_applied == [{"lf_shoulder": 3.0}]
+    finally:
+        module.stop(ctx)
 
 
 def test_a_persist_path_that_cannot_be_written_does_not_break_the_tick(tmp_path) -> None:
