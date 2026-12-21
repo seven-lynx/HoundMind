@@ -312,7 +312,7 @@ Resolution rules, in order:
 3. `auto` on a supported board picks that board's profile. A profile with no overrides is fine (a
    config may define none); the base settings are the answer.
 4. `auto` on an unsupported board is a load-time error naming the model and the last release that
-   supported it. On an unknown host it logs a warning and uses `pi4`.
+   supported it. On an unknown host it uses `pi4` and logs the fallback at info.
 
 A profile sets cadence and enablement and nothing else: `loop.tick_hz`, `sensors.poll_hz`, the
 `navigation.scan_*` cadence, the `enabled` flag on Pi4/5-only modules, camera backend, and the thermal

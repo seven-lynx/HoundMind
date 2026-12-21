@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,12 @@ import json5
 
 from houndmind_ai.core.config import default_config_path, load_config, validate_config
 from houndmind_ai.kernel.config_schema import ConfigError, Problem, validate_config_tree
+
+# `load_config` logs every cross-field warning itself as well as returning it, and this tool prints
+# the same list once on stdout. A `NullHandler` on the loader's logger keeps its record out of
+# `logging.lastResort` (the bare stderr line PowerShell renders as an error) while still propagating
+# to a root logger an embedding process configured (#442).
+logging.getLogger("houndmind_ai.core.config").addHandler(logging.NullHandler())
 
 __all__ = ["Finding", "check", "main", "validate"]
 

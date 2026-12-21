@@ -564,6 +564,8 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **`validate_config` prints a cross-field warning once instead of twice** - `load_config` logged every cross-field warning at WARNING and the tool printed the same list, so a config with `distance_min_cm > distance_max_cm` emitted a bare `Config warning:` line on stderr and a `warning` finding on stdout, and PowerShell 5.1 rendered the stderr copy as an error block (#442). A `NullHandler` on the loader's logger in `tools/validate_config.py` keeps the loader's copy out of `logging.lastResort`; the tool's own report is the single printer and `--json` is unchanged. `tests/test_validate_config.py` pins empty stderr and one stdout line.
+- **A boardless host logs its `pi4` profile fallback at info, so offline tools open cleanly** - `core/config.py` logged the `auto` fallback at WARNING and no CLI configured the logger, so `logging.lastResort` printed a bare line to stderr and PowerShell 5.1 rendered it as a `NativeCommandError` block above a clean `0 error(s)` report (#442). The fallback is an INFO record now; the runtime still names the detected board and applied profile in its startup line. `tests/test_profile_resolution.py` pins the level and `tests/test_validate_config.py` pins empty stderr.
 - **A calibration trim saved with a UTF-8 BOM is applied, not silently ignored** — `hal/motors.py`
   read `data/calibration.json` as strict `utf-8`, so a file PowerShell 5.1 or a Windows editor saved
   with a BOM raised `JSONDecodeError` inside the debug-only `except`, and the dog booted with no trim
