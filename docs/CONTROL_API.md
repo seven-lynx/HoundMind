@@ -1125,7 +1125,7 @@ half-cleared. The answer lists every person removed, in the same id order `GET /
 showed, and `path` names the file the identities were kept in. What goes is what the single delete
 takes: the embeddings or dataset images, and the trained model is retired when the roster empties.
 
-- **`404` when the roster is already empty** — the §7 rule the single delete follows: a client
+- **`404` when the roster is already empty** — the [§7](#7-versioning-and-compatibility) rule the single delete follows: a client
   retrying learns there was nothing to clear, never a silent success.
 - **`503`** when no identity module is running, with the same `detail` the read route puts in
   `identity.reason`.
