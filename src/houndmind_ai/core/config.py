@@ -150,7 +150,7 @@ def resolve_profile(raw: dict, board: BoardInfo | None = None) -> str:
                     )
                 ]
             )
-        logger.warning(
+        logger.info(
             "No Raspberry Pi board detected; using the '%s' profile. Set HOUNDMIND_PROFILE "
             "to choose one explicitly.",
             FALLBACK_PROFILE,

@@ -7,6 +7,8 @@ that names a board can only be right on that board. These tests drive every bran
 
 from __future__ import annotations
 
+import logging
+
 import json5
 import pytest
 
@@ -40,6 +42,15 @@ def test_auto_resolves_to_the_detected_board() -> None:
 def test_auto_without_a_device_tree_falls_back_to_the_slower_edition() -> None:
     """CI, a workstation and a container have no board; all three still have to start."""
     assert resolve_profile({"profile": AUTO_PROFILE}, BoardInfo("unknown")) == FALLBACK_PROFILE
+
+
+def test_the_workstation_fallback_is_logged_at_info_not_warning(caplog) -> None:
+    """A boardless host is the documented normal, so its fallback must not read as a warning (#442)."""
+    with caplog.at_level(logging.INFO, logger="houndmind_ai.core.config"):
+        assert resolve_profile({"profile": AUTO_PROFILE}, BoardInfo("unknown")) == FALLBACK_PROFILE
+
+    records = [item for item in caplog.records if item.name == "houndmind_ai.core.config"]
+    assert [item.levelno for item in records] == [logging.INFO]
 
 
 def test_a_dropped_board_is_refused_with_somewhere_to_go() -> None:
