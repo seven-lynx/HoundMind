@@ -43,7 +43,7 @@ logging (`README.md:3`, `README.md:5-7`).
 ## 2. Install and requirements
 
 - **OS and board**: Raspberry Pi 4 or 5, preferred Raspberry Pi OS Bookworm (64-bit). Pi 3 and
-  older are refused at install and at load (`README.md` "Current scope", `docs/QUICKSTART.md:12-13`).
+  older are refused at install and at load (`README.md` "Current scope", `docs/QUICKSTART.md:23-24`).
 - **Runtime**: Python 3.11 to 3.13; 3.10 is end-of-life and refused (`pyproject.toml:13`).
 - **Runtime dependencies**: `json5`, `aiohttp>=3.9,<4` (`pyproject.toml:20`). Verified importable in
   the repo venv: `json5 0.17.3`, `aiohttp 3.14.5`.
