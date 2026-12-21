@@ -179,6 +179,7 @@ See [docs/FEATURES_GUIDE.md](docs/FEATURES_GUIDE.md) for every key and its defau
 
 | I want to… | Read |
 |---|---|
+| Read one end-to-end guide to HoundMind as a user | [docs/user-guide.md](docs/user-guide.md) |
 | Install and verify on a Pi | [docs/INSTALL.md](docs/INSTALL.md) |
 | Know what a feature does, or turn it off | [docs/FEATURES_GUIDE.md](docs/FEATURES_GUIDE.md) |
 | Write a module, or find a context key | [docs/HOUNDMIND_PROGRAMMING_GUIDE.md](docs/HOUNDMIND_PROGRAMMING_GUIDE.md) |
