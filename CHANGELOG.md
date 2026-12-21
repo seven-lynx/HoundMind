@@ -40,6 +40,24 @@ Current Release: v2026.11.16
   and a file holding another calibration request are notes that leave the exit code alone, because an
   uncalibrated dog is legal and an unreadable joint is *absent* rather than `0.0`. `--file`, `--config`
   and `--json`; the file is read and never written.
+- **The safety stack can be soaked without the dog** — `tests/` proves units in isolation and
+  `tools.bench_tick` ranks cost, but neither answers "tick this thing two thousand times with nothing
+  wrong and tell me whether anything restarted, overran, or issued motion it should not have", which
+  is the question #26's Phase-3 gate asks before `sensor_health`, `safety`, `balance` and `health`
+  can be switched on. `python -m tools.soak_run` builds the runtime's own registry
+  (`main.build_registry`, 37 modules on the shipped config) on a `FakeDogHAL` — so nothing can move,
+  and `api` is switched off first so nothing binds a port either — ticks it, and prints one report:
+  tick p50/p95/max against the loop budget, per-module cost ranked by p95 with its overrun count, the
+  roster, and the restarts. `--ticks`, `--warmup`, `--config`, `--json`; exit `0` a report, `1`
+  nothing was started, `2` a refused flag or script (#434).
+- **The soak can be scripted, and four safety invariants are counted while it runs** — one fixed
+  timeline is one kind of dog, and the stack has to survive a wall, a pat, a noise, a sagging pack and
+  a mode change. `--script` takes a JSON timeline (`{"events": [{"tick": 30, "sound": 90}]}`), applied
+  through `FakeDogHAL`'s own setters plus `mode` for `runtime_mode`, each field checked so a typo is a
+  refused script rather than a quiet dog. After every measured tick four counters are read: a motion
+  command with no verdict past its deadman, an accepted motion verdict while the tilt latch was
+  already set, an intent still on the board past its hold window, and a restart the timeline never
+  asked for. All four read zero on a clean run, and a nonzero reading is the finding (#435).
 - **Three pages that were missing: calibration, testing, and the module map** — calibration lived in
   a section of `docs/TOOLS.md` and a step of `docs/HARDWARE_TEST.md` and had no page of its own;
   nothing stated what CI cannot prove; and the context-key contract was discoverable only by
