@@ -29,7 +29,8 @@ walk into. It is a library, not a command; the run that uses it is a plan segmen
 - **Per-joint trim:** `calibration.servo_zero_offsets` in `config/settings.jsonc`, applied at start
   when `calibration.auto_apply_servo_offsets` is true. The vendor clamps a saved trim to ±20°
   (`hal/iface.py::SERVO_OFFSET_LIMIT_DEG`), and the HAL clamps first so the workflow never hands the
-  vendor a value it will reject.
+  vendor a value it will reject. The boot reader decodes the saved file with `utf-8-sig`, so a trim a
+  Windows editor saved with a UTF-8 BOM is still applied (#438).
 - **IMU offsets:** written by `imu_calibrate --apply`; the orientation module applies them as
   `orientation_bias_z` and reports `orientation_calibration_ok`.
 - **Step length:** `navigation.step_cm` with `step_cm_source` — `assumed` until a measurement passes

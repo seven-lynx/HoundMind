@@ -564,6 +564,13 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **A calibration trim saved with a UTF-8 BOM is applied, not silently ignored** — `hal/motors.py`
+  read `data/calibration.json` as strict `utf-8`, so a file PowerShell 5.1 or a Windows editor saved
+  with a BOM raised `JSONDecodeError` inside the debug-only `except`, and the dog booted with no trim
+  and no warning (#438). The boot reader now decodes with `utf-8-sig`, as does
+  `tools.validate_calibration`, so the validator no longer calls a file the runtime accepts
+  `malformed_json`; `tests/test_calibration_workflow.py` boots the fake dog from a BOM-prefixed trim
+  and asserts `apply_offsets` ran.
 - **`health_monitor` reads its settings through the shared coercion, and no module test went unwatched**
   — `safety/health_monitor.py` was the one module no test named (#401), and it called `float()` bare
   on twelve config values, so a non-numeric setting raised inside `tick` and the runtime logged a

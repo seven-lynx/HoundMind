@@ -152,6 +152,21 @@ def test_a_file_that_is_not_json_is_a_finding(tmp_path: Path, capsys) -> None:
     assert "malformed_json" in capsys.readouterr().out
 
 
+def test_a_utf8_bom_is_not_a_malformed_trim(tmp_path: Path, capsys) -> None:
+    """The boot reader tolerates a BOM, so the validator must agree (#438)."""
+    payload = {
+        "last_result": {"servo_zero_offsets": full_trim()},
+        "updated_at": 1.0,
+    }
+    path = tmp_path / "calibration.json"
+    path.write_text(json.dumps(payload), encoding="utf-8-sig")
+
+    assert main(["--file", str(path)]) == 0
+    output = capsys.readouterr().out
+    assert "malformed_json" not in output
+    assert "12 of 12 channel(s) present" in output
+
+
 def test_an_absent_file_is_a_note_and_exits_zero(tmp_path: Path, capsys) -> None:
     assert main(["--file", str(tmp_path / "nope.json")]) == 0
     output = capsys.readouterr().out

@@ -614,7 +614,7 @@ class MotorModule(Module):
         if not path.exists():
             return
         try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload = json.loads(path.read_text(encoding="utf-8-sig"))
             offsets = payload.get("last_result", {}).get("servo_zero_offsets", {})
             if isinstance(offsets, dict) and offsets and self.hal is not None:
                 self.hal.apply_offsets(offsets)
