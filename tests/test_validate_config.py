@@ -80,6 +80,24 @@ def test_the_workstation_fallback_is_not_printed_to_stderr(tmp_path: Path, capsy
     assert "No Raspberry Pi board detected" not in captured.out
 
 
+def test_a_cross_field_warning_is_printed_once_and_never_on_stderr(tmp_path: Path, capsys) -> None:
+    """The tool prints the loader's warning list itself, so the loader must not echo it (#442)."""
+    path = write_config(
+        tmp_path, {"settings": {"sensors": {"distance_min_cm": 40, "distance_max_cm": 20}}}
+    )
+    root = logging.getLogger()
+    saved = root.handlers[:]
+    root.handlers.clear()
+    try:
+        assert main(["--config", str(path)]) == 0
+    finally:
+        root.handlers[:] = saved
+
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert captured.out.count("sensors.distance_min_cm should be less than distance_max_cm") == 1
+
+
 def test_the_loader_names_a_profile_the_schema_cannot_see(tmp_path: Path, capsys) -> None:
     """The tree has no opinion on `profile`; `resolve_profile` does (`core/config.py:136`)."""
     path = write_config(tmp_path, {"profile": "pi3"})

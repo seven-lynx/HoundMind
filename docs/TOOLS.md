@@ -793,7 +793,7 @@ Two kinds of finding:
 - **`warning`** — a cross-field rule the per-value schema cannot express, from
   `core/config.py::validate_config`: safety distances out of order, a scan interval outside the bounds
   `performance` sets, a turn speed no faster than the walk. Advice about a file that is otherwise
-  legal, so it is printed and the exit code stays `0`. The shipped config earns none.
+  legal, so it is printed once on stdout and the exit code stays `0`. The shipped config earns none.
 
 The profile is part of the answer and it is **this host's**: the tree is checked first, then the
 loader applies `profiles.<profile>` and asks for the warnings, so on a workstation the `pi4` fallback
