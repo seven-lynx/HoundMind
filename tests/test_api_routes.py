@@ -148,6 +148,7 @@ FROZEN_ROUTES: tuple[tuple[str, str, str | None], ...] = (
     ("POST", "/api/v1/places", "config"),
     ("DELETE", "/api/v1/places/{id}", "config"),
     ("PATCH", "/api/v1/places/{id}", "config"),
+    ("DELETE", "/api/v1/people", "admin"),
     ("DELETE", "/api/v1/people/{id}", "admin"),
     ("POST", "/api/v1/places/{id}/go", "move"),
     ("POST", "/api/v1/places/teach", "config"),

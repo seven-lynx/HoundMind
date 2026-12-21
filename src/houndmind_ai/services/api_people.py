@@ -634,6 +634,28 @@ async def _people_delete(request: web.Request) -> web.Response:
     return web.json_response({"removed": removed, "path": path})
 
 
+async def _people_clear(request: web.Request) -> web.Response:
+    """Forget everyone in one call (#431). A second call is a `404`, never a silent success.
+
+    `clear()` runs in an executor for the same reason a single forget does: an LBPH retrain or a
+    dataset removal is file I/O. The roster is emptied under one lock, so a failure cannot leave
+    the store half-cleared the way a loop of deletes could.
+    """
+    plane = _plane(request)
+    admin = plane.context.get("identity_admin")
+    if admin is None:
+        return _no_identity(plane)
+
+    removed = await asyncio.get_running_loop().run_in_executor(None, admin.clear)
+    if not removed:
+        return web.json_response(
+            {"error": "not_found", "detail": "no people are enrolled"}, status=404
+        )
+    roster = plane.context.get("identity_roster")
+    path = roster.get("path") if isinstance(roster, dict) else None
+    return web.json_response({"removed": removed, "path": path})
+
+
 def _no_identity(plane: ControlPlane) -> web.Response:
     """503 with the reason a client would have read in `identity`, for a write that cannot happen."""
     return web.json_response(

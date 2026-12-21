@@ -407,6 +407,85 @@ def test_a_name_that_slugs_alike_is_one_person_and_one_forget(tmp_path) -> None:
     asyncio.run(scenario())
 
 
+def test_clearing_the_roster_route_removes_everyone_in_one_call(tmp_path) -> None:
+    """#431: one admin call empties the store and the roster, and reports who was removed."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path, names=("Alex", "Sam"))
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await response.json()
+
+            assert response.status == 200
+            assert body == {
+                "removed": [
+                    {"id": "alex", "name": "Alex"},
+                    {"id": "sam", "name": "Sam"},
+                ],
+                "path": str(tmp_path / "face_references.json"),
+            }
+            assert names_on_disk(tmp_path / "face_references.json") == []
+            roster = await (await client.get(f"{API_PREFIX}/people", headers=auth(plane))).json()
+            assert roster["people"] == []
+
+    asyncio.run(scenario())
+
+
+def test_a_second_bulk_delete_is_a_404(tmp_path) -> None:
+    """The empty roster answers the same not-found rule a second single delete follows."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path, names=("Alex",))
+        async with TestClient(TestServer(create_app(plane))) as client:
+            first = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            second = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await second.json()
+
+            assert first.status == 200
+            assert second.status == 404
+            assert body["error"] == "not_found"
+
+    asyncio.run(scenario())
+
+
+def test_bulk_delete_is_a_503_when_identity_is_not_running(tmp_path) -> None:
+    """A write cannot say "removed" about a module that is not there."""
+
+    async def scenario() -> None:
+        plane = plane_for(
+            tmp_path,
+            status=module_status(
+                disabled_reason="identity is disabled; enable modules.face_recognition"
+            ),
+        )
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await response.json()
+
+            assert response.status == 503
+            assert body["error"] == "unavailable"
+            assert "modules.face_recognition" in body["detail"]
+
+    asyncio.run(scenario())
+
+
+def test_a_paired_client_cannot_clear_the_roster(tmp_path) -> None:
+    """A bulk clear is `admin`: a `move` token cannot wipe the biometric store."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path)
+        client_token, _ = plane.authorizer.issue_client_token("Pixel 8")
+        async with TestClient(TestServer(create_app(plane))) as client:
+            refused = await client.delete(
+                f"{API_PREFIX}/people", headers={"Authorization": f"Bearer {client_token}"}
+            )
+
+            assert refused.status == 403
+            assert names_on_disk(tmp_path / "face_references.json") == ["Alex", "Sam"]
+
+    asyncio.run(scenario())
+
+
 class FakeRecognizer:
     """Enough of `cv2.face.LBPHFaceRecognizer` to prove which object the module ends up holding."""
 

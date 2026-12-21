@@ -371,7 +371,7 @@ The following fixes are planned and prioritized. Each item should be implemented
 - [x] Face recognition (match/re-id) and enrollment flow.
 - [ ] Add unit tests + sample assets for face recognition backends (opencv + face_recognition).
 - [ ] Multi-person tracking with re-identification across frames.
-- [x] Privacy controls (local-only data, easy reset) — embeddings stay under `~/.houndmind/face/` and `DELETE /api/v1/people/{id}` removes one (`08e8db3`). A "forget everyone in one call" reset is still missing.
+- [x] Privacy controls (local-only data, easy reset) — embeddings stay under `~/.houndmind/face/`; `DELETE /api/v1/people/{id}` removes one (`08e8db3`) and `DELETE /api/v1/people` forgets everyone in one call (#431).
 
 #### Mapping, SLAM & Localization
 - [ ] Full SLAM pipeline (visual/IMU fusion).
