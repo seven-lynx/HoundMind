@@ -46,16 +46,16 @@ def test_the_state_is_published_before_a_habituated_tick_returns_early(monkeypat
     assert ctx.get("behavior_state") == "rest"
 
     # Two touches reach the threshold; from then on the stimulus is treated as absent.
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert ctx.get("behavior_state") == "rest"
 
     # The third touch is suppressed, the state returns to idle, and the tick ends at the
     # habituated-stimulus return: a publish placed after that return would still say rest.
     ctx.set("energy_level", 0.6)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert mod.state.value == "idle"
     assert ctx.get("behavior_state") == "idle"

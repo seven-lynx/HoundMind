@@ -60,7 +60,7 @@ def test_entering_alert_publishes_the_beat(monkeypatch):
     mod.tick(ctx)
     assert _published(board) == "sit", "idle has no entry in this table, so the idle pick is used"
 
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
 
     assert mod.state is BehaviorState.ALERT
@@ -70,7 +70,7 @@ def test_entering_alert_publishes_the_beat(monkeypatch):
 
 def test_holding_the_state_never_repeats_the_beat(monkeypatch):
     mod, ctx, board = _module(monkeypatch, state_expressions={"alert": {"action": "head_up_down"}})
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert _published(board) == "head_up_down"
 
@@ -104,7 +104,7 @@ def test_micro_idle_cannot_swallow_the_beat(monkeypatch):
 
 def test_no_table_means_no_beat(monkeypatch):
     mod, ctx, board = _module(monkeypatch)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert _published(board) == "bark", "an absent table must leave the state's own action alone"
 
@@ -176,7 +176,7 @@ def test_the_entry_command_carries_the_beat_and_its_cue(monkeypatch):
         cue_sounds=CUE_SOUNDS,
         cue_volume=55,
     )
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
 
     command = board.find(Source.BEHAVIOUR)
@@ -191,7 +191,7 @@ def test_quiet_mode_drops_the_cue_and_keeps_the_beat(monkeypatch):
         cue_sounds=CUE_SOUNDS,
     )
     ctx.set("quiet_mode_active", True)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
 
     command = board.find(Source.BEHAVIOUR)
@@ -264,7 +264,7 @@ def test_a_beat_without_a_cue_publishes_no_params(monkeypatch):
         state_expressions={"alert": {"action": "head_up_down"}},
         cue_sounds=CUE_SOUNDS,
     )
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert board.find(Source.BEHAVIOUR).params == {}
 

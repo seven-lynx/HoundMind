@@ -26,7 +26,7 @@ def test_behavior_action_cooldown(monkeypatch):
 
     # small advance, with a stimulus that would change the action
     monkeypatch.setattr(fsm_mod.time, "time", lambda: t0 + 0.1)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     # still the same action due to cooldown
     assert board.find(Source.BEHAVIOUR).action == first

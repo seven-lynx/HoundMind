@@ -17,14 +17,14 @@ def test_behavior_habituation(monkeypatch):
     monkeypatch.setattr(fsm_mod.time, "time", lambda: t0)
 
     # First touch should produce an action
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     first = board.find(Source.BEHAVIOUR).action
     assert isinstance(first, str) and first
 
     # Second touch (still within threshold) increments count but threshold==2, so next tick should be suppressed
     monkeypatch.setattr(fsm_mod.time, "time", lambda: t0 + 1.0)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     # After threshold reached, touch reactions suppressed -> the published intent should not change to a touch reaction
     # We check that method returned without error and last_action is either unchanged or set; ensure no exception
@@ -32,6 +32,6 @@ def test_behavior_habituation(monkeypatch):
 
     # Advance beyond recovery time and ensure reactions resume
     monkeypatch.setattr(fsm_mod.time, "time", lambda: t0 + 10.0)
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert board.find(Source.BEHAVIOUR) is not None

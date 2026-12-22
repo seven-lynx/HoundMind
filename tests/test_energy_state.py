@@ -31,14 +31,14 @@ def test_energy_boost_on_touch_and_sound():
     module = BehaviorModule("behavior")
 
     # touch stimulus should increase energy then decay
-    ctx.set("perception", {"touch": "T"})
+    ctx.set("perception", {"touch": "T", "touch_valid": True})
     module.tick(ctx)
     e1 = ctx.get("energy_level")
     assert e1 is not None and e1 > 0.2
 
     # sound stimulus should increase energy then decay
     ctx.data.pop("perception", None)
-    ctx.set("perception", {"sound": True})
+    ctx.set("perception", {"sound": True, "sound_valid": True})
     module.tick(ctx)
     e2 = ctx.get("energy_level")
     assert e2 is not None and e2 > e1
@@ -58,7 +58,7 @@ def test_an_obstacle_boosts_the_reading_like_the_other_stimuli():
             }
         },
     )
-    ctx.set("perception", {"obstacle": True})
+    ctx.set("perception", {"obstacle": True, "obstacle_valid": True})
 
     BehaviorModule("behavior").tick(ctx)
 

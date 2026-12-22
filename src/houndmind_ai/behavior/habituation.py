@@ -34,11 +34,14 @@ class HabituationModule(Module):
 
         for stimulus in stimuli:
             detected = False
-            try:
-                val = perception.get(stimulus)
-                detected = val not in (None, False, "N")
-            except Exception:
-                detected = False
+            # A stimulus only counts when the sensor said it measured something: an invalid
+            # reading is not an event, and it does not claim the room was quiet either.
+            if perception.get(f"{stimulus}_valid", False):
+                try:
+                    val = perception.get(stimulus)
+                    detected = val not in (None, False, "N")
+                except Exception:
+                    detected = False
 
             st = self._state.setdefault(stimulus, {"count": 0, "last_ts": 0.0})
             last = float(st.get("last_ts", 0.0))
