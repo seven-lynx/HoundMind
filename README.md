@@ -1,8 +1,12 @@
 # HoundMind (PiDog Unified AI)
 
+![HoundMind logo: a geometric robot dog head in teal on a near-black background](docs/art/houndmind-logo.png)
+
 Release: v2026.11.16
 
 HoundMind is a unified AI control framework for the SunFounder PiDog. Simulation mode is no longer supported; all features require real PiDog hardware. PackMind and CanineCore are now a single system.
+
+![HoundMind hero: a compact four-legged robot dog with upright ears under teal light on a dark floor](docs/art/houndmind-hero.png)
 
 ## Status
 
