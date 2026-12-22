@@ -1248,6 +1248,19 @@ burns the allowance; a timeout or a dead link is counted, and `max_failures` con
 the module instead of the loop. **Prompts leave the device** when a cloud `base_url` is configured; see
 [SECURITY.md](SECURITY.md).
 
+**Speech input (STT).** `settings.voice_assistant.stt.enabled` (ships `false`) starts the
+microphone listener when the `voice` module is enabled. `settings.voice_assistant.stt.backend`
+picks the recognizer: `speech_recognition` (the shipped value) uses the `SpeechRecognition`
+package's default online recognizer and needs network; `vosk` listens offline and requires
+`settings.voice_assistant.stt.vosk_model_path` to name the model directory (empty logs `VOSK
+backend requested but no model path provided` and the loop exits); `auto` tries
+`speech_recognition` first and falls back to `vosk`. A missing package or model ends the listener
+with one log line, not the runtime. Recognised text is queued to the module and handled like
+`voice_text`: it runs through the same `command_map` and `aliases`; an unmatched question goes to
+`voice_question_handler` when one is installed, and is echoed through TTS otherwise.
+`settings.voice_assistant.cooldown_s` (default `1.0`) spaces accepted commands. No microphone has
+been identified on a dog yet (#254), so this path is documented, not verified.
+
 **Enable:**
 - `modules.voice.enabled = true`
 - `settings.voice_assistant.enabled = true`
@@ -1255,7 +1268,7 @@ the module instead of the loop. **Prompts leave the device** when a cloud `base_
 **Driving it:** there is no `/say` or `/command` HTTP endpoint. The legacy port-8091 server was an
 unauthenticated path to `behavior_override`, so it is gone; a client sends
 `POST /api/v1/command` ([§26](#26-control-plane--rest-websocket-camera-web-app)), which goes through the interlock and is audited. Speech
-recognition (`settings.voice_assistant.stt.enabled`) is the input that replaces it. The
+recognition (`settings.voice_assistant.stt.enabled`, above) is the input that replaces it. The
 `python -m tools.voice_cli` helper was deleted with the port.
 
 **Disable:**

@@ -330,6 +330,7 @@ python -m tools.list_audio_devices
 python -m tools.audio_check --list                          # what ALSA exposes for playback and capture
 python -m tools.audio_check --verify                        # closed loop: play, record, measure
 python -m tools.audio_check --verify --device plughw:4,0    # straight to the DAC
+python -m tools.validate_phrases                           # offline: every phrase reaches an action
 python -m tools.validate_rtabmap_adapter                    # Pi 4/5 SLAM only
 python -m tools.camera_record --seconds 5 --frames 20 --out /tmp/clip   # a clip `slam_replay` can read
 python -m tools.slam_replay /tmp/clip --verify                          # offline; no camera, no SLAM library
@@ -346,7 +347,8 @@ same lock.
 | `--index N --save` | `Saved frame to frame.jpg`, and the file is a picture | `Failed to capture frame` — try the next index from the list; a black frame means the lens is covered or the sensor is not streaming |
 | `list_audio_devices` | a device list, or `arecord -l` output | `Unable to list devices` and exit 1 — no audio stack; `voice` needs `pyaudio` and `i2samp.sh` |
 | `audio_check --list` | the same cards from ALSA's own side — `arecord -l`, then `aplay -l` | `not found` — `alsa-utils` is missing: `sudo apt install alsa-utils` |
-| `audio_check --verify` | a printed `delta` and **a verdict of any kind recorded**. The tool proves whether sound left the speaker, not that it sounds good | `SILENT` with the microphone gain open (`amixer -c 3 sset 'Mic' 16`) is #254, the known HAT speaker defect — record it rather than debugging it here. `UNCLEAR` is the gain or the distance, not the chain |
+| `audio_check --verify` | a printed `delta` and **a verdict of any kind recorded**. The tool proves whether sound left the speaker, not that it sounds good | `SILENT` with the microphone gain open (`amixer -c 3 sset 'Mic' 16`) is #254, the known HAT speaker defect - record it rather than debugging it here. `UNCLEAR` is the gain or the distance, not the chain |
+| `validate_phrases` | every phrase resolves and exit `0`; needs no dog | a `dead_target` names the phrase and the action it cannot reach ([docs/TOOLS.md](TOOLS.md) [A\x1523](TOOLS.md#23-validate_phrases)); fix `settings.voice_assistant.command_map` or `aliases` |
 | `validate_rtabmap_adapter` | its own report | needs the `full` extra and the rtabmap install in `scripts/install_rtabmap_pi4.md` |
 | `camera_record` + `slam_replay --verify` | a `[clip]` summary with a frame count, then the replay's verdict and no refusal | `no frames were published` — enable a vision module (`vision_pi4` on a Pi 4) and record again; a verify failure names its reason (frame count, a line that is not a JPEG, irregular cadence) |
 
