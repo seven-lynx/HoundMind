@@ -36,6 +36,7 @@ from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float, as_int
 from houndmind_ai.kernel.config_schema import Problem
 
 __all__ = [
@@ -171,7 +172,7 @@ class Place:
         confidence that nothing measured. On the first arrival the value starts at `step`, because
         one arrival is one measurement and pretending to more would be the lie §6.3 rules out.
         """
-        delta = min(1.0, max(0.0, _safe_float(step, DEFAULT_CONFIDENCE_STEP)))
+        delta = min(1.0, max(0.0, as_float(step, DEFAULT_CONFIDENCE_STEP)))
         current = self.confidence
         confidence: float | None
         if arrived:
@@ -373,12 +374,12 @@ def parse_place(entry: Any) -> Place | None:
     return Place(
         id=place_id,
         name=clean_name,
-        heading_deg=_safe_float(entry.get("heading_deg"), 0.0),
-        distance_cm=_safe_float(entry.get("distance_cm"), 0.0),
+        heading_deg=as_float(entry.get("heading_deg"), 0.0),
+        distance_cm=as_float(entry.get("distance_cm"), 0.0),
         anchor=anchor.strip() if isinstance(anchor, str) and anchor.strip() else DEFAULT_ANCHOR,
-        confidence=_safe_float(confidence, 0.0) if confidence is not None else None,
-        created_ts=_safe_float(entry.get("created_ts"), 0.0),
-        visits=_safe_int(entry.get("visits"), 0),
+        confidence=as_float(confidence, 0.0) if confidence is not None else None,
+        created_ts=as_float(entry.get("created_ts"), 0.0),
+        visits=as_int(entry.get("visits"), 0),
         has_view=entry.get("has_view") is True,
     )
 
@@ -516,26 +517,3 @@ def _check_known_keys(
                 matches[0] if matches else None,
             )
         )
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """A number from a JSON file or a vendor struct, or the default. Never `float(x)` bare."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    if number != number:  # NaN compares unequal to itself
-        return default
-    return number
-
-
-def _safe_int(value: Any, default: int) -> int:
-    """A whole number from a JSON file, or the default."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
