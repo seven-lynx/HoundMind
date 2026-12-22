@@ -36,21 +36,17 @@ def test_gentle_recovery_triggers_and_clears(monkeypatch):
     # Patch _apply_avoidance_strategy to do nothing
     monkeypatch.setattr(module, "_apply_avoidance_strategy", lambda ctx, s, a: None)
     monkeypatch.setattr(module, "_record_avoidance", lambda n: None)
-    # Simulate repeated stuck events (gentle recovery triggers when threshold is reached)
-    # Tick up to threshold, should remain inactive
-    # First tick: should remain inactive
+    # One decision pass per tick counts one stuck event, so threshold 3 activates on tick 3.
     module.tick(context)
-    print(f"Tick 0: context={dict(context)}, _gentle_recovery_active={module._gentle_recovery_active}")
     assert context.get("gentle_recovery_active") is False
-    # Gentle recovery should activate after the first tick
     module.tick(context)
-    print(f"Tick 1: context={dict(context)}, _gentle_recovery_active={module._gentle_recovery_active}")
+    assert context.get("gentle_recovery_active") is False
+    module.tick(context)
     assert context.get("gentle_recovery_active") is True
     assert module._gentle_recovery_active is True
     assert context.get("energy_speed_hint") == "slow"
     # Remain active for subsequent ticks
     module.tick(context)
-    print(f"Tick 2: context={dict(context)}, _gentle_recovery_active={module._gentle_recovery_active}")
     assert context.get("gentle_recovery_active") is True
     # Simulate cooldown expiry
     now = time.time()
