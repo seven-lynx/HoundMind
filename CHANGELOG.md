@@ -10,6 +10,14 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Return home when the pose degrades** - after an absolute localization fix (`slam`/`place`/`user`) the
+  dog can fall back to `dead_reckoning`; `navigation/home_return.py` watches that tier and, after
+  `settings.home_return.demotion_ticks` (ships `10`) consecutive demoted ticks, publishes one
+  `route_request` to home (`settings.home_return.home_x_cm`/`home_y_cm`, default the map origin,
+  `(0, 0)`). `route_follower` plans it over the stored map and walks it at `Source.ROUTE` (19) -
+  above autonomy's exploration and below a client command, under the navigator - and a client command
+  still pre-empts it. A recovery re-arms the watch; `reactive` publishes nothing; an in-flight route
+  is not replaced. `modules.home_return` ships `enabled: false` like the follower (#270).
 - **Autonomy's explore mode stops at a distance or time bound** - an install with
   `behavior.autonomy_enabled: true` could have the dog walk off exploring forever: `explore` drew
   `explore_action` (`forward`) with no limit, though `odometry.travelled_cm` and the loop clock
