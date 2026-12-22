@@ -69,7 +69,7 @@ The real tree, not the planned one:
 src/houndmind_ai/
   main.py  __main__.py
   board/      detect.py  rules.py
-  core/       config.py  instance.py  runtime.py  module.py  logging_setup.py
+  core/       config.py  instance.py  runtime.py  module.py  logging_setup.py  service_notify.py
   kernel/     state.py  commands.py  intents.py  registry.py  scheduler.py  supervisor.py
               config_schema.py  actions.py  decisions.py  place.py  place_store.py
               routine.py  routine_store.py

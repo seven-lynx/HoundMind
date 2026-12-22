@@ -604,6 +604,14 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **The service now has an OS watchdog and a progress-gated heartbeat** - the systemd unit was
+  `Type=simple` with no `WatchdogSec`, so a wedged Python loop or dead host was not covered by an
+  independent reset, and Bookworm leaves the Pi watchdog off by default. The unit is now
+  `Type=notify` with `WatchdogSec=30`; `core/service_notify.py` sends `READY=1`, `STOPPING=1`, and
+  `WATCHDOG=1` only while the loop, the watchdog module and a started control plane (`api_alive`)
+  have all advanced within 5 s, throttled to one datagram per second. `docs/INSTALL.md` names the
+  `RuntimeWatchdogSec` / `kernel_watchdog_timeout` host-watchdog setting.
+  `tests/test_service_notifier.py` and `tests/test_systemd_unit.py` pin the heartbeat and unit.
 - **A failed servo write or stop now resets the wedged HAT MCU, and shutdown still lies the dog
   down** - the SunFounder HAT keeps generating PWM from its registers, so an interrupted transfer
   can wedge the controller until `robot_hat.device.reset_mcu()` pulses MCURST (GPIO 5); no code in

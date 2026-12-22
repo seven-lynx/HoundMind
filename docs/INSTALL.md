@@ -494,6 +494,15 @@ The unit is in the tree at `packaging/systemd/houndmind.service`, with three pla
 (`@HOUNDMIND_USER@`, `@HOUNDMIND_ROOT@`, `@HOUNDMIND_PYTHON@`) that the installer fills from the
 account and checkout it ran with. Passing `--no-service` skips the step.
 
+The unit is `Type=notify` with `WatchdogSec=30`: the runtime sends `READY=1` once its modules
+start, and `WATCHDOG=1` only while the main loop, the watchdog module and the control plane are all
+advancing. A wedged interpreter or dead sensor thread misses that window; systemd fails the unit
+and `Restart=on-failure` starts a fresh one. The host-level watchdog is off by default on
+Raspberry Pi OS Bookworm. To have the Pi reboot if systemd itself stops answering, add
+`RuntimeWatchdogSec=15s` under `[Manager]` in `/etc/systemd/system.conf` (or
+`kernel_watchdog_timeout=15` in `/boot/firmware/config.txt`), then reboot and confirm the kernel
+watchdog is active.
+
 To install it by hand — the case for a device that was set up before the unit existed — render the
 three values from the checkout that is actually there, rather than editing the template:
 

@@ -11,6 +11,7 @@ from houndmind_ai.kernel.state import StateStore
 
 from .config import Config
 from .module import Module, ModuleError
+from .service_notify import ServiceNotifier
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,8 @@ class HoundMindRuntime:
         # stop raised mid-tick would be logged as that module's failure and the loop would carry on.
         self._stop_requested = False
         self._stop_reason: str | None = None
+        # Inert unless the process was started by systemd with NOTIFY_SOCKET set.
+        self.notifier = ServiceNotifier.from_env()
 
     # ---- stopping ----------------------------------------------------------
 
@@ -287,6 +290,7 @@ class HoundMindRuntime:
             # Inside the try: a required module that fails to start must still unwind through
             # `stop()`, or a HAL opened earlier keeps its servo threads and the last PWM.
             self.start()
+            self.notifier.ready()
             while not self._stop_requested:
                 start = time.time()
                 self.context.set("tick_ts", start)
@@ -294,6 +298,9 @@ class HoundMindRuntime:
                 # only a test ever set — so no production line could be matched to a tick (#126).
                 self.context.set("runtime_tick", cycles)
                 self.tick()
+                # Progress-gated: a wedged loop, watchdog or API stops the ping and systemd's
+                # WatchdogSec= is the independent reset this process cannot give itself.
+                self.notifier.maybe_watchdog(self.context)
                 elapsed = time.time() - start
                 settings = self.config.settings or {}
                 perf = settings.get("performance", {})
@@ -345,6 +352,7 @@ class HoundMindRuntime:
         finally:
             if self._stop_requested:
                 logger.warning("Runtime stopping: %s", self._stop_reason or "stop requested")
+            self.notifier.stopping()
             self.stop()
 
 

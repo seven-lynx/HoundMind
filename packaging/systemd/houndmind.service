@@ -22,7 +22,11 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Service]
-Type=simple
+# Type=notify: the runtime sends READY=1 after its modules start and WATCHDOG=1 only while the
+# loop, watchdog module and control plane are all advancing. WatchdogSec is the external reset
+# for a wedged interpreter, dead sensor thread or hung host; omitting the ping fails the unit.
+Type=notify
+WatchdogSec=30
 User=@HOUNDMIND_USER@
 WorkingDirectory=@HOUNDMIND_ROOT@
 Environment=PYTHONUNBUFFERED=1
