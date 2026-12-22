@@ -1,4 +1,4 @@
-"""`tools.validate_phrases` answers "can this phrase reach an action" without the dog (#258, #321).
+"""`tools.validate_phrases` answers "can this phrase reach an action" without the dog (#321).
 
 A phrase whose target nothing can execute is silent by construction, so the only way it used to be
 found was by saying it and watching nothing happen. These tests pin the four verdicts the tool

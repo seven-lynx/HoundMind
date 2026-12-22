@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the voice phrase map without starting the runtime (VD1, #258, #321).
+"""Check the voice phrase map without starting the runtime (VD1, #321).
 
 A phrase that resolves to an action nothing can execute is silent by construction: the voice module
 sets `behavior_override`, the gateway refuses the name as unclassified, and the operator hears

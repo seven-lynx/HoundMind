@@ -1,4 +1,4 @@
-"""`tools.validate_calibration` answers "can this saved trim be applied" without the dog (#258, #259).
+"""`tools.validate_calibration` answers "can this saved trim be applied" without the dog.
 
 The file it reads is written by `calibration/workflow.py:170-183` and applied at boot by
 `hal/motors.py:606-622`, and that reader swallows every defect as a debug line — so a payload of the

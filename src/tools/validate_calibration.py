@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the saved servo trim without starting the runtime (VD2, #258, #259).
+"""Check the saved servo trim without starting the runtime (VD2).
 
 `calibration/workflow.py:170-183` writes `data/calibration.json` and `hal/motors.py:606-622` applies it
 at boot when the config carries no offsets of its own. Nothing between them checks the file: the reader
