@@ -398,3 +398,55 @@ def test_a_malformed_session_block_is_normalised_not_trusted() -> None:
         "boot_changed": True,
         "throttled": None,
     }
+
+
+def test_the_explore_block_is_null_until_autonomy_explores() -> None:
+    assert build_state(RuntimeContext(), now=0.0)["explore"] is None
+
+
+def test_the_explore_block_carries_the_envelope_and_names_the_bound() -> None:
+    context = RuntimeContext()
+    context.set(
+        "explore_envelope",
+        {
+            "travelled_cm": 118.4,
+            "elapsed_s": 12.5,
+            "max_distance_cm": 300.0,
+            "max_time_s": 0.0,
+            "latched": True,
+            "bound": "distance",
+        },
+    )
+
+    assert build_state(context, now=0.0)["explore"] == {
+        "travelled_cm": 118.4,
+        "elapsed_s": 12.5,
+        "max_distance_cm": 300.0,
+        "max_time_s": 0.0,
+        "latched": True,
+        "bound": "distance",
+    }
+
+
+def test_an_explore_block_with_junk_is_normalised() -> None:
+    context = RuntimeContext()
+    context.set(
+        "explore_envelope",
+        {
+            "travelled_cm": "far",
+            "elapsed_s": True,
+            "max_distance_cm": None,
+            "max_time_s": 5.0,
+            "latched": 1,
+            "bound": "sideways",
+        },
+    )
+
+    assert build_state(context, now=0.0)["explore"] == {
+        "travelled_cm": None,
+        "elapsed_s": None,
+        "max_distance_cm": None,
+        "max_time_s": 5.0,
+        "latched": True,
+        "bound": None,
+    }

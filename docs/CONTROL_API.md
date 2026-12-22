@@ -667,7 +667,8 @@ is worse than one that never starts. `POST /api/v1/stop` ends the run as well as
   "modules": { "loaded": 11, "disabled": 3, "failed": 0 },
   "perf": { "tick_hz_target": 5, "tick_hz_actual": 4.98, "tick_ms": 41.2, "tick_overrun_ms": 0.0, "loop_delay_ms": 200.0 },
   "session": { "started_at": 4212.0, "trace_id": "trace123", "previous_ending": "reboot", "previous_started_at": 4000.1, "previous_pid": 1187, "boot_changed": true, "throttled": "0x50000" },
-  "route": null
+  "route": null,
+  "explore": { "travelled_cm": 118.4, "elapsed_s": 12.5, "max_distance_cm": 300.0, "max_time_s": 0.0, "latched": false, "bound": null }
 }
 ```
 
@@ -705,6 +706,15 @@ WS `decision` event ([§5](#5-websocket)) fires only when the *choice* changes, 
 cadences over the same object. `schema_version` is `3`; the reader also accepts a `1` or `2` line,
 which carries no `driver`, no `status` and no autonomy pair, and reads them as `null` rather than
 guessing.
+
+`explore` is the autonomy explore envelope (`behavior.explore.max_distance_cm` and
+`behavior.explore.max_time_s`, #270): `null` until the explore mode has run, then how far and for
+how long it has walked under the present envelope (`travelled_cm`, `elapsed_s`), the bounds in
+force, and `latched` with `bound` naming the limit that stopped it - `distance` or `time`, else
+`null`. The counters advance on walking ticks only and the distance is read from
+`odometry.travelled_cm`; an absent reading is not zero distance. A latch holds across ticks and
+runtime-mode changes until an explicit `stop` clears it, and `autonomy_choice` reads `rest` while
+it holds. `0` on both bounds leaves the envelope unbounded.
 
 `routines` is the run the runner is playing — the **same object** `GET /api/v1/routines` returns as
 `current` — or `null` before the first run and after a restart. `state` is `running`, `done`,
