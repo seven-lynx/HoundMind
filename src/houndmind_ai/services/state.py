@@ -370,6 +370,40 @@ def _explore(context) -> dict[str, object] | None:
     }
 
 
+def _home_return(context) -> dict[str, object] | None:
+    """The return-home watch, or ``None`` before its module has ticked (AU5, #270).
+
+    The visible half of the ``home_return`` context key: which state the watch is in, how many
+    demoted ticks it has counted and against which threshold, and the route request it published
+    once. A value the module could not have written is reported as ``None`` rather than trusted.
+    """
+    home = context.get("home_return")
+    if not isinstance(home, dict):
+        return None
+    state = home.get("state")
+    tier = home.get("tier")
+    reason = home.get("reason")
+    goal = home.get("goal_cm")
+    goal_table = goal if isinstance(goal, dict) else None
+    return {
+        "state": state if state in ("idle", "watching", "demoting", "returning", "no_pose") else None,
+        "tier": tier if isinstance(tier, str) else None,
+        "demoted_ticks": _number(home.get("demoted_ticks")),
+        "demotion_ticks": _number(home.get("demotion_ticks")),
+        "fired": bool(home.get("fired", False)),
+        "published": _number(home.get("published")),
+        "goal_cm": (
+            {
+                "x_cm": _number(goal_table.get("x_cm")),
+                "y_cm": _number(goal_table.get("y_cm")),
+            }
+            if goal_table is not None
+            else None
+        ),
+        "reason": reason if isinstance(reason, str) else None,
+    }
+
+
 def build_state(context, *, now: float | None = None) -> dict[str, object]:
     """The full snapshot. ``now`` is the caller's monotonic clock, used for ``since_s``."""
     clock = 0.0 if now is None else now
@@ -395,6 +429,7 @@ def build_state(context, *, now: float | None = None) -> dict[str, object]:
         "session": _session(context),
         "route": context.get("route") if isinstance(context.get("route"), dict) else None,
         "explore": _explore(context),
+        "home_return": _home_return(context),
     }
 
 

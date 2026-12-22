@@ -668,7 +668,8 @@ is worse than one that never starts. `POST /api/v1/stop` ends the run as well as
   "perf": { "tick_hz_target": 5, "tick_hz_actual": 4.98, "tick_ms": 41.2, "tick_overrun_ms": 0.0, "loop_delay_ms": 200.0 },
   "session": { "started_at": 4212.0, "trace_id": "trace123", "previous_ending": "reboot", "previous_started_at": 4000.1, "previous_pid": 1187, "boot_changed": true, "throttled": "0x50000" },
   "route": null,
-  "explore": { "travelled_cm": 118.4, "elapsed_s": 12.5, "max_distance_cm": 300.0, "max_time_s": 0.0, "latched": false, "bound": null }
+  "explore": { "travelled_cm": 118.4, "elapsed_s": 12.5, "max_distance_cm": 300.0, "max_time_s": 0.0, "latched": false, "bound": null },
+  "home_return": null
 }
 ```
 
@@ -715,6 +716,14 @@ force, and `latched` with `bound` naming the limit that stopped it - `distance` 
 `odometry.travelled_cm`; an absent reading is not zero distance. A latch holds across ticks and
 runtime-mode changes until an explicit `stop` clears it, and `autonomy_choice` reads `rest` while
 it holds. `0` on both bounds leaves the envelope unbounded.
+
+`home_return` is the return-home watch (`navigation/home_return.py`, #270): `null` before that
+module's first tick, then `{state, tier, demoted_ticks, demotion_ticks, fired, published, goal_cm,
+reason}`. `state` is `idle` (no absolute fix seen yet), `watching` (armed), `demoting` (a run of
+`dead_reckoning` ticks in progress), `returning` (one `route_request` to `goal_cm` has been
+published) or `no_pose` (`reactive`). `fired` and `published` latch so one demotion episode asks
+once; `reason` names why a threshold tick did not publish (a route already walking, or a request
+already pending).
 
 `routines` is the run the runner is playing — the **same object** `GET /api/v1/routines` returns as
 `current` — or `null` before the first run and after a restart. `state` is `running`, `done`,
