@@ -15,9 +15,11 @@ structurally only (it must be a table) and grows section by section.
 
 from __future__ import annotations
 
+import socket
 from dataclasses import dataclass, field
 from difflib import get_close_matches
 from typing import Any
+from urllib.parse import urlparse
 
 # The action classes are the command vocabulary's own enum, so the schema and the interlock cannot
 # disagree about the four strings. `kernel/commands.py` imports nothing but the stdlib, which is
@@ -37,6 +39,7 @@ __all__ = [
     "Problem",
     "Section",
     "StrSpec",
+    "inference_tier_problems",
     "validate_config_tree",
     "validate_settings_section",
 ]
@@ -1159,7 +1162,18 @@ _VOICE = Section(
         "stt": Section(
             fields={
                 "enabled": Bool(),
-                "backend": StrSpec(choices=("auto", "vosk", "speech_recognition")),
+                # Whisper-class names are listed so the loader's tier check can refuse them
+                # with the measured reason instead of a generic unknown-choice error.
+                "backend": StrSpec(
+                    choices=(
+                        "auto",
+                        "vosk",
+                        "speech_recognition",
+                        "whisper",
+                        "whisper_cpp",
+                        "faster_whisper",
+                    )
+                ),
                 "vosk_model_path": StrSpec(),
             }
         ),
@@ -1440,6 +1454,76 @@ def validate_config_tree(raw: Any) -> list[Problem]:
     return problems
 
 
+def _endpoint_is_this_device(url: str) -> bool:
+    raw = url.strip().lower()
+    if raw.startswith(("localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1")):
+        return True
+    try:
+        host = (urlparse(url).hostname or "").strip().lower()
+    except ValueError:
+        return False
+    if not host:
+        return False
+    if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"}:
+        return True
+    local = socket.gethostname().strip().lower()
+    return bool(local) and host in {local, f"{local}.local"}
+
+
+def inference_tier_problems(settings: Any) -> list[Problem]:
+    """Refuse a host-tier model configured to run on the Pi itself (research brief 1).
+
+    A Pi 4 has no NPU and runs a 7B llama-class model at about 1 token/s on 8 GB (far slower on
+    4 GB), while whisper.cpp tiny/base takes 7.9/16.3 s to encode a 30 s chunk - slower than real
+    time. Those belong on a LAN host or cloud; speech on the Pi is Vosk small + Piper, not Whisper.
+    """
+    problems: list[Problem] = []
+    if not isinstance(settings, dict):
+        return problems
+    assistant = settings.get("assistant")
+    if isinstance(assistant, dict):
+        backend = str(assistant.get("backend", "none") or "").strip().lower()
+        base_url = str(assistant.get("base_url", "") or "").strip()
+        model = str(assistant.get("model", "") or "").strip()
+        if (
+            backend == "openai_compatible"
+            and model
+            and base_url
+            and _endpoint_is_this_device(base_url)
+        ):
+            problems.append(
+                Problem(
+                    "config.settings.assistant.base_url",
+                    "host-tier language model configured to run on the Pi itself; run the model "
+                    "on a LAN host or cloud and point base_url there (a Pi 4 runs a 7B "
+                    "Llama-class model at about 1 token/s, and ~10 s/token on a 4 GB board)",
+                )
+            )
+    voice = settings.get("voice_assistant")
+    stt = voice.get("stt") if isinstance(voice, dict) else None
+    if isinstance(stt, dict):
+        backend = str(stt.get("backend", "") or "").strip().lower()
+        model_path = str(stt.get("vosk_model_path", "") or "").strip().lower()
+        if "whisper" in backend or "llama" in backend:
+            problems.append(
+                Problem(
+                    "config.settings.voice_assistant.stt.backend",
+                    "Whisper-class speech recognition is host-tier; whisper.cpp tiny/base on a "
+                    "Pi 4 takes 7.9/16.3 s to encode a 30 s chunk (slower than real time). Use "
+                    "vosk on the Pi or send audio to a host",
+                )
+            )
+        elif "whisper" in model_path or "ggml-" in model_path:
+            problems.append(
+                Problem(
+                    "config.settings.voice_assistant.stt.vosk_model_path",
+                    "Whisper-class model configured on the Pi itself; whisper.cpp is slower than "
+                    "real time on a Pi 4. Use Vosk small on the Pi or host Whisper",
+                )
+            )
+    return problems
+
+
 def validate_settings_section(name: str, table: Any) -> list[Problem]:
     """Validate one `settings.<name>` table against the spec that section is loaded against.
 
@@ -1454,4 +1538,6 @@ def validate_settings_section(name: str, table: Any) -> list[Problem]:
     if not isinstance(table, dict):
         return [Problem(f"config.settings.{name}", f"expected a table, got {table!r}")]
     _, problems = spec.validate(table, f"config.settings.{name}")
+    if name in ("assistant", "voice_assistant"):
+        problems = list(problems) + inference_tier_problems({name: table})
     return problems

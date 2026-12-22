@@ -10,6 +10,15 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Inference tiers documented, and a host-tier model configured on the Pi refused** - a Pi 4 has
+  no NPU, runs a 7B Llama-class model at ~1 token/s on 8 GB (~10 s/token on 4 GB), and whisper.cpp
+  tiny/base takes 7.9/16.3 s to encode a 30 s chunk (slower than real time), while Vosk small
+  (40 MB / ~300 MB RAM), openWakeWord and Piper fit on the Pi and YOLOv8n NCNN is 414.73 ms/image
+  at 640 (~2.4 fps). New `docs/INFERENCE.md` names the three tiers (Pi, LAN/cloud host, USB/PCIe
+  accelerator) with those measurements, the machine-memory budget and the config rules.
+  `inference_tier_problems` in `kernel/config_schema.py` refuses a loopback/own-hostname
+  `assistant.base_url` and a Whisper-class `stt.backend` or `vosk_model_path` at load and on a
+  live settings write; `tests/test_config.py` pins the refusals and the LAN/cloud/Vosk passes.
 - **Cue timing, reward contingency, marker pairing and per-cue habituation** - the animal-learning
   evidence puts short bounds on cue -> outcome and response -> reward gaps and treats cues as
   competing rather than pooled. `behavior/training.py` adds `TrainingProtocol` and

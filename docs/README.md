@@ -20,6 +20,7 @@ you are doing; do not read the whole directory.
 | Run the full hardware test on a dog, step by step | [`HARDWARE_TEST.md`](HARDWARE_TEST.md) | guide |
 | Make the dog's body match its idea of itself: servo trim, IMU, stride | [`CALIBRATION.md`](CALIBRATION.md) | guide |
 | Know what a feature does and how to turn it off | [`FEATURES_GUIDE.md`](FEATURES_GUIDE.md) | reference |
+| Know which inference runs on the Pi and which belongs on a host | [`INFERENCE.md`](INFERENCE.md) | reference |
 | Write code against the runtime (modules, context keys, config sections) | [`HOUNDMIND_PROGRAMMING_GUIDE.md`](HOUNDMIND_PROGRAMMING_GUIDE.md) | guide |
 | Run the tests, or know what CI cannot prove | [`TESTING.md`](TESTING.md) | guide |
 | Drive the `pidog` library directly, with no HoundMind in the loop | [`PIDOG_PROGRAMMING_GUIDE.md`](PIDOG_PROGRAMMING_GUIDE.md) | guide |

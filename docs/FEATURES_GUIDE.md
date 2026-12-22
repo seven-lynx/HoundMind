@@ -1274,6 +1274,13 @@ chat-completions API. `base_url: "https://api.openai.com/v1"` for a cloud provid
 all expose it, so the local case is a config change rather than a second implementation.
 `backend: "none"` keeps the block inert.
 
+**Where inference runs.** The three tiers and the measured Pi 4 limits are in
+[INFERENCE.md](INFERENCE.md): speech (Vosk small, openWakeWord, Piper) and light vision run on the
+Pi; the assistant LLM, Whisper-class transcription and large vision run on a LAN host or cloud. The
+loader refuses an `openai_compatible` `base_url` that points at the Pi itself (loopback or its own
+hostname), and refuses a Whisper-class `stt.backend` or Whisper/`ggml-` model path, with the
+measured reason.
+
 The key is never in `config/settings.jsonc`: set the environment variable named by `api_key_env`
 (default `LLM_API_KEY`), or write the key into the 0600 file named by `api_key_path`
 (default `~/.houndmind/llm_key`); the environment wins when both exist. Requests run on a worker thread,
