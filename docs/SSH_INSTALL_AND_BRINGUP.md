@@ -133,10 +133,16 @@ sudo journalctl -u houndmind -n 50    # the first start, in its own words
 
 **The rule: the service resumes; a command in flight does not.** After a reboot the modules come back,
 and a gait cannot survive it, because `motion_command` and the intent board are context-only and every
-intent expires. A routine that was mid-run is lost rather than replayed. But **autonomy does come
-back**: the runtime starts in `mode idle`, where `behavior` and the navigator may drive, so a dog with
-those modules enabled can start moving on its own — set `mode rest` if it must stay put. The next start
-says how the previous one ended (`~/.houndmind/session.json`, exposed as `/state` → `session`).
+intent expires. A routine that was mid-run is lost rather than replayed. **A walk does not come back
+either.** The runtime starts in `mode idle` (`kernel/commands.py::DEFAULT_MODE`; `runtime_mode` is not
+persisted), where every source is admitted, but `behavior.autonomy_enabled` ships `false`, so
+behaviour publishes only its idle posture and never picks `patrol` or `explore` on its own. Only an
+operator who sets `behavior.autonomy_enabled: true` gets an autonomous walk: behaviour draws its mode
+on its **first tick** after boot (its autonomy clock starts at zero), and a `patrol` or `explore`
+draw publishes a gait intent that the gateway resolves on the next tick. Independently of that key,
+`scanning` sweeps the head and `navigation` publishes `stand` or `backward` on an obstacle, so set
+`mode rest` if the dog must stay completely still. The next start says how the previous one ended
+(`~/.houndmind/session.json`, exposed as `/state` → `session`).
 
 Stop it the same way a supervisor would:
 
