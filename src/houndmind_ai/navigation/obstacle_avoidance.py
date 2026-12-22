@@ -117,7 +117,6 @@ class ObstacleAvoidanceModule(Module):
         nav_followup = None
         emit_decision: tuple[str, float, bool, float | None] | None = None
         stuck_recovery = None
-        # ...existing code...
 
         # Emergency retreat if obstacle is too close, on a distance the sensor proved.
         if (
@@ -128,13 +127,16 @@ class ObstacleAvoidanceModule(Module):
             nav_action = avoid_action
             self._record_no_go("forward", now)
             nav_led = "retreat"
+            logger.info(
+                "Navigation emergency retreat: %s (distance=%s)", avoid_action, distance
+            )
         elif not obstacle_valid:
             # The snapshot did not prove the way clear: hold the safe action instead of reading
             # a silent sonar (or an unproven range) as permission to keep driving.
             nav_action = safe_action
             self._record_no_go("forward", now)
         else:
-            clear_streak_min = int(settings.get("clear_path_streak_min", 0))
+            clear_streak_min = _safe_int(settings.get("clear_path_streak_min", 0), 0)
             if (
                 not obstacle
                 and clear_streak_min > 0
@@ -213,6 +215,7 @@ class ObstacleAvoidanceModule(Module):
                         if approach_confirmed and now - self._last_approach_ts >= approach_cooldown_s:
                             nav_action = avoid_action
                             nav_followup = {
+                                "timestamp": now,
                                 "type": "retreat_turn",
                                 "backup_steps": backup_steps,
                                 "direction": retreat_turn_direction,
@@ -306,187 +309,6 @@ class ObstacleAvoidanceModule(Module):
         else:
             context.set("gentle_recovery_active", False)
             context.set("energy_speed_hint", None)
-
-        # Emergency retreat if obstacle is too close, on a distance the sensor proved.
-        if (
-            distance_valid
-            and isinstance(distance, (int, float))
-            and 0 < distance <= emergency_stop_cm
-        ):
-            self._publish(context, avoid_action)
-            self._record_no_go("forward", now)
-            logger.info(
-                "Navigation emergency retreat: %s (distance=%s)", avoid_action, distance
-            )
-            return
-
-        if not obstacle_valid:
-            # The snapshot did not prove the way clear: hold the safe action instead of reading
-            # a silent sonar (or an unproven range) as permission to keep driving.
-            self._publish(context, safe_action)
-            self._record_no_go("forward", now)
-            return
-
-        clear_streak_min = _safe_int(settings.get("clear_path_streak_min", 0), 0)
-        if (
-            not obstacle
-            and clear_streak_min > 0
-            and self._clear_path_streak >= clear_streak_min
-        ):
-            if settings.get("clear_path_skip_scans", True):
-                self._publish(context, "forward")
-                self._set_nav_led(context, "patrol")
-                self._clear_path_streak += 1
-                self._emit_navigation_decision(
-                    context, settings, "forward", 0.0, True, None
-                )
-                return
-
-        scan_result = self._scan_open_space(context, settings, now)
-        if scan_result is None:
-            if now - self._last_scan_ts < scan_interval_s:
-                if obstacle:
-                    self._publish(context, avoid_action)
-                else:
-                    self._publish(context, safe_action)
-                return
-            self._last_scan_ts = now
-            self._publish(context, safe_action)
-            return
-
-        direction, score, confirmed, confidence = scan_result
-        logger.info(
-            "Navigation scan: dir=%s score=%.1f confirmed=%s confidence=%s",
-            direction,
-            score,
-            confirmed,
-            confidence,
-        )
-
-        low_confidence_cooldown = _safe_float(
-            settings.get("low_confidence_cooldown_s", 0.8), 0.8
-        )
-        retry_limit = _safe_int(settings.get("scan_retry_limit", 2), 2)
-        if not confirmed:
-            self._last_low_confidence_ts = now
-            self._low_confidence_retries += 1
-        else:
-            self._low_confidence_retries = 0
-        if now - self._last_low_confidence_ts < low_confidence_cooldown:
-            if self._low_confidence_retries <= retry_limit:
-                return
-            if obstacle:
-                self._publish(context, avoid_action)
-                self._record_no_go(direction, now)
-                return
-            self._publish(context, safe_action)
-            return
-
-        if not confirmed and obstacle:
-            self._publish(context, avoid_action)
-            self._record_no_go(direction, now)
-            return
-
-        # Detect approach events by comparing the forward baseline to current distance.
-        approaching = False
-        base_fwd = self._baseline_cm.get(
-            0, distance if isinstance(distance, (int, float)) else None
-        )
-        if isinstance(base_fwd, (int, float)) and isinstance(distance, (int, float)):
-            delta = max(0.0, base_fwd - distance)
-            pct = (delta / base_fwd) if base_fwd > 1e-6 else 0.0
-            approaching = (delta >= approach_delta_cm) or (pct >= approach_delta_pct)
-
-        # Confirm approach events via vote window to avoid noise.
-        approach_window = max(1, _safe_int(settings.get("approach_confirm_window", 3), 3))
-        if self._approach_votes.maxlen != approach_window:
-            self._approach_votes = deque(self._approach_votes, maxlen=approach_window)
-        self._approach_votes.append(bool(approaching))
-        approach_confirmed = (
-            sum(1 for v in self._approach_votes if v)
-            >= _safe_int(settings.get("approach_confirm_threshold", 2), 2)
-        )
-
-        if approach_confirmed and now - self._last_approach_ts >= approach_cooldown_s:
-            self._publish(context, avoid_action)
-            context.set(
-                "navigation_followup",
-                {
-                    "timestamp": now,
-                    "type": "retreat_turn",
-                    "backup_steps": backup_steps,
-                    "direction": retreat_turn_direction,
-                },
-            )
-            self._set_nav_led(context, "retreat")
-            self._record_no_go(direction, now)
-            self._last_approach_ts = now
-            self._record_avoidance(now)
-            return
-
-        if self._check_stuck(context, settings, now):
-            self._apply_avoidance_strategy(context, settings, avoid_action)
-            self._record_avoidance(now)
-            self._stuck_count += 1
-            context.set(
-                "stuck_recovery",
-                {
-                    "timestamp": now,
-                    "count": self._stuck_count,
-                    "strategy": self._last_strategy,
-                },
-            )
-            # Activate gentle recovery if threshold reached and not already active
-            if (
-                not self._gentle_recovery_active
-                and self._stuck_count >= gentle_recovery_threshold
-            ):
-                self._gentle_recovery_active = True
-                self._gentle_recovery_until = now + gentle_recovery_cooldown
-            return
-
-        direction = self._apply_no_go_bias(direction, now, settings)
-
-        if direction == "left":
-            direction = self._apply_mapping_bias(context, settings, direction)
-            direction = self._apply_slam_bias(context, settings, direction)
-            if self._is_dead_end(direction):
-                direction = "right"
-            if self._turn_cooldown_active(settings):
-                direction = "forward"
-            context.set(
-                "navigation_turn",
-                {"direction": direction, "degrees": turn_degrees_on_gap},
-            )
-            self._publish(context, "turn left")
-            self._set_nav_led(context, "turn")
-            self._record_turn(direction)
-        elif direction == "right":
-            direction = self._apply_mapping_bias(context, settings, direction)
-            direction = self._apply_slam_bias(context, settings, direction)
-            if self._is_dead_end(direction):
-                direction = "left"
-            if self._turn_cooldown_active(settings):
-                direction = "forward"
-            context.set(
-                "navigation_turn",
-                {"direction": direction, "degrees": turn_degrees_on_gap},
-            )
-            self._publish(context, "turn right")
-            self._set_nav_led(context, "turn")
-            self._record_turn(direction)
-        elif isinstance(distance, (int, float)) and distance < safe_distance_cm:
-            self._publish(context, avoid_action)
-            self._set_nav_led(context, "obstacle")
-            self._record_no_go("forward", now)
-        else:
-            self._publish(context, "forward")
-            self._set_nav_led(context, "patrol")
-            self._clear_path_streak += 1
-
-        self._emit_navigation_decision(
-            context, settings, direction, score, confirmed, confidence
-        )
 
     def _scan_open_space(
         self, context, settings, now: float
