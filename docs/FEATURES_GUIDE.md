@@ -546,6 +546,26 @@ they judge a hand.
 | `settings.route_follower.heading_tolerance_deg` | `20` | Turn first when the bearing is off by more than this |
 | `settings.route_follower.timeout_s` | `300` | Abandon a route that has not finished. `0` means never |
 
+### Returning home when the pose degrades
+
+`navigation/home_return.py` (ships **off**) watches the localization tier (#270). Once the dog has
+had an absolute fix (`slam`, `place` or `user`), a run of `settings.home_return.demotion_ticks`
+consecutive `dead_reckoning` ticks is a sustained demotion, and the module publishes one
+`route_request` for home for `navigation/route_follower.py` to plan over the stored map and walk at
+`Source.ROUTE` (19): above autonomy's exploration, below a client command, and below the navigator
+so a hazard still wins the tick. The request latches until an absolute tier returns, so one episode
+asks once; `reactive` has no pose and publishes nothing, and a route already walking is not
+replaced. A client command still pre-empts the return because `Source.CLIENT` (30) outranks
+`Source.ROUTE` (19). The watch is visible in `/state.home_return` (section 4 of
+`docs/CONTROL_API.md`). Enable it with `modules.home_return.enabled: true`; like the follower it
+ships off because it can walk the dog.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `settings.home_return.demotion_ticks` | `10` | Consecutive `dead_reckoning` ticks after an absolute fix before a return-home request is published |
+| `settings.home_return.home_x_cm` | `0` | Home, in the planner's `(forward_cm, left_cm)` frame; the map origin by default |
+| `settings.home_return.home_y_cm` | `0` | Home's left axis, in the same frame |
+
 ### Distance queries
 
 `mapping/mapper.py` exposes three pure helpers over the same robot-centric grid `tick` already

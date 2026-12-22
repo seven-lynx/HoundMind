@@ -42,6 +42,7 @@ the per-module `module_statuses` / `module_tick_duration:<name>` / `module_heart
 | `place_navigator` | NAV | on | `navigation/place_navigator.py` | `settings`, `intent_board`, `decision_record`, `motion_command`, `current_heading`, `place_request` | `place_goal`, `place_request`, `place_store` |
 | `place_recognition` | PEOPLE | off | `navigation/place_recognition.py` | `settings`, `vision_frame`, `vision_frame_ts`, `place_store` | `place_fix`, `place_match`, `place_match_candidates`, `odometry_reset` |
 | `route_follower` | NAV | off | `navigation/route_follower.py` | `settings`, `home_map`, `localization`, `mapping_state`, `place_match`, `intent_board`, `route_request` | `route`, `route_request` |
+| `home_return` | NAV | off | `navigation/home_return.py` | `settings`, `localization`, `route`, `route_request` | `home_return`, `route_request` |
 
 | `event_log` | PLAT | on | `logging/event_logger.py` | `settings`, `intent_board`, `module_statuses`, `motion_command`, `navigation_decision`, `odometry`, `scan_latest`, `mapping_hint`, `mapping_openings`, `stuck_recovery`, `health_degraded` | `event_log_report` |
 | `decision_log` | PLAT | on | `logging/decision_log.py` | `settings`, `decision_record` | `decision_ring` |

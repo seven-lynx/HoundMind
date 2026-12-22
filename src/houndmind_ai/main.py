@@ -30,6 +30,7 @@ from houndmind_ai.logging.decision_log import DecisionLogModule
 from houndmind_ai.logging.event_logger import EventLoggerModule
 from houndmind_ai.logging.led_manager import LedManagerModule
 from houndmind_ai.mapping.mapper import MappingModule
+from houndmind_ai.navigation.home_return import HomeReturnModule
 from houndmind_ai.navigation.localization import LocalizationModule
 from houndmind_ai.navigation.obstacle_avoidance import ObstacleAvoidanceModule
 from houndmind_ai.navigation.odometry import OdometryModule
@@ -134,6 +135,14 @@ def build_registry(config, hal: DogHAL | None = None) -> ModuleRegistry:
     registry.register(
         PlaceRecognitionModule("place_recognition", **cfg("place_recognition")),
         [Capability.VISION],
+    )
+    # Return home when the pose degrades (#270 AU5): it watches the localization tier and, after a
+    # sustained demotion, writes one `route_request` for `route_follower` to plan and walk at
+    # `Source.ROUTE` (19 - above autonomy exploration, below a client command, below the navigator).
+    # Registered just before the follower so the request is planned on the same tick; ships off.
+    registry.register(
+        HomeReturnModule("home_return", **cfg("home_return")),
+        [Capability.NAVIGATION],
     )
     # The walk that uses the planner: a `route_request` is planned once and then followed waypoint by
     # waypoint through the gateway, at `Source.ROUTE` (19 - above a place goal, below the navigator,

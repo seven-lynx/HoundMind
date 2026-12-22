@@ -231,6 +231,7 @@ KNOWN_MODULES: frozenset[str] = frozenset(
         "face_recognition",
         "habituation",
         "hal",
+        "home_return",
         "hal_motors",
         "hal_sensors",
         "health",
@@ -803,6 +804,18 @@ _ROUTE_FOLLOWER = Section(
     }
 )
 
+# `navigation/home_return.py` (#270 AU5). Ships off with `route_follower`: it can publish a walk, so
+# an install turns it on deliberately. `demotion_ticks` is the sustained demotion Q1 asks for (ten
+# at 5 Hz is two seconds). Home is a point in the planner's `(forward_cm, left_cm)` frame; the
+# shipped default is the map origin the pose and the odometry counter share.
+_HOME_RETURN = Section(
+    fields={
+        "demotion_ticks": IntSpec(minimum=1),
+        "home_x_cm": FloatSpec(),
+        "home_y_cm": FloatSpec(),
+    }
+)
+
 # `navigation/place_recognition.py` + `perception/place_views.py` (#296-#301). A view is user data
 # under `~/.houndmind/places/views`, which is why `views_dir` is a path and not a content knob; the
 # rest are bounds on a guess: `min_score` below ~0.4 starts calling two doorways one room, and
@@ -1273,6 +1286,7 @@ _SETTINGS_SECTIONS: dict[str, Spec] = {
     "energy": _ENERGY,
     "face_recognition": _FACE_RECOGNITION,
     "habituation": _HABITUATION,
+    "home_return": _HOME_RETURN,
     "led": _LED,
     "localization": _LOCALIZATION,
     "logging": _LOGGING,

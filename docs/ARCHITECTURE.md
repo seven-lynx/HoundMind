@@ -78,7 +78,7 @@ src/houndmind_ai/
   safety/     supervisor.py  watchdog.py  balance.py  health_monitor.py  sensor_health.py
   navigation/ scanning.py  obstacle_avoidance.py  orientation.py  place_navigator.py
               localization.py  odometry.py  place_recognition.py  room_context.py
-              route_follower.py
+              route_follower.py  home_return.py
   mapping/    mapper.py  path_planner.py  home_map.py  planner.py  rooms.py  room_scale.py
   behavior/   fsm.py  library.py  registry.py  attention.py  habituation.py  routine_runner.py
   perception/ fusion.py  place_views.py
@@ -245,16 +245,20 @@ Two entry points, one execution path:
 | Field | Meaning |
 |---|---|
 | `id` | unique per issue; the dedupe key is the id, never the bare action string |
-| `source` | `behaviour`, `navigation`, `client`, `watchdog`, `system` |
+| `source` | the producer: `system`, `watchdog`, `client`, `navigation`, `route`, `place`, `routine`, `behaviour` |
 | `action` | a known action name: `KNOWN_ACTIONS`, or anything classified in `config/actions.jsonc` (`kernel/actions.py`) |
 | `params` | action-specific; rewritten by the interlock when it clamps a speed |
 | `ttl_ms` | deadman. A motion stops when it expires unless renewed |
 | `priority` | the `Source` value — declared, not implied by dict order |
 
 **Precedence is declared, not discovered:** `Source` is an `IntEnum`, so
-`system > watchdog > client > navigation > behaviour` is one number per producer at
-`kernel/commands.py:36`. A higher-priority command **cancels** lower ones explicitly and the
-cancellation is logged (`motion_cancel` on the context, `displaced` in the state snapshot).
+`system (50) > watchdog (40) > client (30) > navigation (20) > route (19) > place (17) >
+routine (15) > behaviour (10)` is one number per producer at `kernel/commands.py`. A
+higher-priority command **cancels** lower ones explicitly and the cancellation is logged
+(`motion_cancel` on the context, `displaced` in the state snapshot). Return-home
+(`navigation/home_return.py`) rides `route` 19 through `route_follower`: above autonomy's
+exploration (`behaviour` 10), below a client command (30), and below `navigation` (20) so a hazard
+still wins the tick - the rank D2 of the autonomy envelope plan sets.
 
 **Command identity matters.** Two `"forward"` commands from different sources are two commands; the
 gateway can tell "same intent renewed" from "new intent" — which the legacy string comparison could

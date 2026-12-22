@@ -450,3 +450,35 @@ def test_an_explore_block_with_junk_is_normalised() -> None:
         "latched": True,
         "bound": None,
     }
+
+
+def test_the_home_return_block_is_null_until_the_module_ticks() -> None:
+    assert build_state(RuntimeContext(), now=0.0)["home_return"] is None
+
+
+def test_the_home_return_block_carries_the_watch() -> None:
+    context = RuntimeContext()
+    context.set(
+        "home_return",
+        {
+            "state": "returning",
+            "tier": "dead_reckoning",
+            "demoted_ticks": 10,
+            "demotion_ticks": 10,
+            "fired": True,
+            "published": 1,
+            "goal_cm": {"x_cm": 0.0, "y_cm": 0.0},
+            "reason": None,
+        },
+    )
+
+    assert build_state(context, now=0.0)["home_return"] == {
+        "state": "returning",
+        "tier": "dead_reckoning",
+        "demoted_ticks": 10.0,
+        "demotion_ticks": 10.0,
+        "fired": True,
+        "published": 1.0,
+        "goal_cm": {"x_cm": 0.0, "y_cm": 0.0},
+        "reason": None,
+    }
