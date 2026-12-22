@@ -19,13 +19,15 @@ never edits a limit — it only selects which of them apply. Checks, in order:
    ``movement.sag_margin_v`` is set — the lowest reading of the last ``SAG_WINDOW_S`` below
    ``min_battery_v`` plus that margin. The second is the *loaded* rule, for the pack that reads
    fine at rest and collapses under a gait (#389).
-7. ``locomotion`` with a last *valid* distance at or below the emergency distance → refused — the
-   *forward family* only (`FORWARD_ACTIONS`): retreat and turn-in-place are what get the dog out of
-   that situation, so blocking them at 8 cm would freeze it against the obstacle.
+7. ``locomotion`` with the forward family (`FORWARD_ACTIONS`) requires a valid front distance:
+   an invalid or absent reading is refused as an obstacle — "blind" is not "clear" — and a valid
+   distance at or below the emergency distance is refused too. Retreat and turn-in-place stay
+   available: blocking them at 8 cm would freeze the dog against the obstacle.
 8. Speed clamped to the board limit.
 
 Obstacle and tilt checks use validity flags, so a broken sensor cannot veto motion forever
-and a stale good value cannot authorise it.
+and a stale good value cannot authorise it. A front sensor that answers but is invalid refuses
+forward and leaves retreat and the turns available.
 """
 
 from __future__ import annotations
@@ -268,9 +270,28 @@ class Interlock:
         # The obstacle rule is the forward family, not the whole locomotion class: `backward` and
         # the turns are how the dog gets out of a corner, and a turn-in-place refused at 8 cm is a
         # dog frozen facing a wall. `trot` carries the dog forward, so it is in the family.
-        if action in FORWARD_ACTIONS and snapshot.distance_valid:
+        # A forward step needs a valid front range to be safe: an answering-but-invalid sensor or a
+        # missing reading is not clearance, so it refuses forward rather than failing open. The
+        # retreat and turns above stay available, which is how the dog still leaves a corner.
+        if action in FORWARD_ACTIONS:
             distance = snapshot.distance_cm
-            if distance is not None and 0 < distance <= self.limits.emergency_stop_cm:
+            if not snapshot.distance_valid or distance is None:
+                return Verdict(
+                    accepted=False,
+                    action=action,
+                    params=params,
+                    veto="obstacle",
+                    detail="front distance invalid; forward refused until the sensor answers",
+                )
+            if distance <= 0:
+                return Verdict(
+                    accepted=False,
+                    action=action,
+                    params=params,
+                    veto="obstacle",
+                    detail=f"front distance {distance:.1f} cm out of range; forward refused",
+                )
+            if distance <= self.limits.emergency_stop_cm:
                 return Verdict(
                     accepted=False,
                     action=action,

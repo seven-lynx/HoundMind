@@ -126,6 +126,12 @@ because the gateway asks the interlock once per tick while a gait runs, so that 
 under load rather than the idle value; a dip that is over stops vetoing, and an idle dog starts from
 nothing. Like the floor it can only tighten the envelope, and the loader caps it at `1.0` V.
 
+**Actuator recovery:** a servo write that raises stops the action queue, pulses the HAT's MCU reset
+line (`robot_hat.device.reset_mcu()` on MCURST/GPIO 5) and logs `Motor action failed ... resetting the
+servo HAT MCU`, then disables `hal_motors` for the session. A `stop` command and the hardware
+emergency stop reset the MCU after halting motion. On an unhandled exception or a failed required
+start the runtime still runs its reverse-order shutdown and closes the HAL, which lies the dog down.
+
 **Disable:** `modules.hal_motors.enabled = false`
 
 ---
@@ -751,6 +757,30 @@ dog enters the state.
   vendor's sounds directory` ([#81](https://github.com/seven-lynx/HoundMind/issues/81)).
 - Audio never blocks the loop: `hal.sound` queues onto the HAL's audio thread.
 
+### Cue timing, reward and markers (`settings.behavior.training`)
+
+The animal-learning evidence puts a bound on how far a cue and its outcome, or a response and its
+reward, may be separated: conditioning weakens as the gap grows, and trace gaps of 500-1000 ms
+change the regime. Each entry cue is therefore recorded with its same-tick outcome in
+`training_state`, and the protocol refuses an outcome or reward outside the bound.
+
+| Key | Ships | Meaning |
+|---|---|---|
+| `settings.behavior.training.cue_outcome_max_gap_s` | `0.5` | Maximum seconds between a cue and its outcome; one 10 Hz tick is ~100 ms. |
+| `settings.behavior.training.reward_max_latency_s` | `0.5` | Maximum seconds between a response and its reward; a reward with no response is refused. |
+| `settings.behavior.training.teaching_mode` | `false` | When on, an entry cue whose state has no `action` outcome expression is refused with one warning instead of being played. |
+| `settings.behavior.training.marker_requires_pairing` | `true` | A marker (clicker/verbal bridge) is refused until it has been paired with the primary reward. |
+| `settings.behavior.training.paired_markers` | `[]` | Marker names already paired; runtime pairing via `TrainingProtocol.pair_marker()` also works. |
+
+- **Reward is response-contingent.** A reward with no response, or later than the configured
+  latency, is refused and names the refusal in `training_state`/`TrainingProtocol.last_refusal`.
+- **Cues compete.** Each cue name has its own habituation count and recovery
+  (`habituation:cue:<name>:habituated`); `woohoo` repeating does not habituate `single_bark_1`.
+  The top-level `settings.habituation` module remains the per-stimulus `sound`/`touch` counter.
+- **No teaching cue without an outcome.** In teaching mode a bare `"sound"` with no `"action"` in
+  `state_expressions` is refused (latent inhibition teaches the dog the cue predicts nothing);
+  the `sound` still rides a state entry only when an outcome expression is configured.
+
 ### Choosing an action
 
 Every behaviour bucket (`idle`, `alert`, `avoid`, `play`, `rest`, `patrol`, `explore`, `interact`) is
@@ -978,10 +1008,17 @@ still reports the exemption in `supervisor.exempt` with its reason, so "exempt" 
 ---
 
 ## 11) Sensor Health
-**What it does:** Paints a per-sensor staleness badge through `led_request:health`, using the
-validity flags the HAL already publishes. It is a display, not a gate: the raw `distance_valid`,
-`touch_valid`, `sound_valid`, `imu_valid` and `battery_valid` flags are published whether this module
-runs or not, and the interlock reads those, never this.
+**What it does:** Paints a per-sensor staleness and plausibility badge through `led_request:health`,
+using the validity flags the HAL already publishes plus a distance plausibility check. It is a
+display, not a gate: the raw `distance_valid`, `touch_valid`, `sound_valid`, `imu_valid` and
+`battery_valid` flags are published whether this module runs or not, and the interlock reads those,
+never this. The interlock itself refuses the forward family when the front distance is invalid or
+missing (`veto: "obstacle"`), while `backward` and the turns stay available.
+
+A fresh timestamp only proves the read completed (`hal/vendor.py::read()` stamps `ts=now` on every
+completed read), so the badge also flags a distance outside 2–400 cm (`out_of_range`), a jump faster
+than 500 cm/s between fresh samples (`rate_of_change`), and the same distance or IMU tuple repeated
+across five fresh samples (`stuck`). These are warnings (yellow), not a veto.
 
 **Default:** Disabled (`modules.sensor_health.enabled = false`), like the other safety-adjacent
 modules. `SensorHealthModule` also starts life outside `main.build_registry`, so enabling it in config
@@ -1236,6 +1273,13 @@ chat-completions API. `base_url: "https://api.openai.com/v1"` for a cloud provid
 `"http://<your-pc>:11434/v1"` for a model on the LAN - Ollama, llama.cpp's `llama-server` and LM Studio
 all expose it, so the local case is a config change rather than a second implementation.
 `backend: "none"` keeps the block inert.
+
+**Where inference runs.** The three tiers and the measured Pi 4 limits are in
+[INFERENCE.md](INFERENCE.md): speech (Vosk small, openWakeWord, Piper) and light vision run on the
+Pi; the assistant LLM, Whisper-class transcription and large vision run on a LAN host or cloud. The
+loader refuses an `openai_compatible` `base_url` that points at the Pi itself (loopback or its own
+hostname), and refuses a Whisper-class `stt.backend` or Whisper/`ggml-` model path, with the
+measured reason.
 
 The key is never in `config/settings.jsonc`: set the environment variable named by `api_key_env`
 (default `LLM_API_KEY`), or write the key into the 0600 file named by `api_key_path`

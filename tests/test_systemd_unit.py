@@ -59,9 +59,10 @@ def test_the_unit_runs_the_package_with_the_installer_python() -> None:
 
 
 def test_the_unit_supervises_and_stops_gracefully() -> None:
-    """`Sensor` fields the runtime depends on: restart on failure, SIGTERM, room to close the HAL."""
+    """The unit is notify-based with a watchdog, and still stops through SIGTERM."""
     service = _unit()["Service"]
-    assert service["type"] == "simple"
+    assert service["type"] == "notify"
+    assert service["watchdogsec"] == "30"
     assert service["restart"] == "on-failure"
     assert service["restartsec"] == "5"
     assert service["killsignal"] == "SIGTERM"

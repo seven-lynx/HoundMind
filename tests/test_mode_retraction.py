@@ -12,6 +12,7 @@ from houndmind_ai.act.gateway import MotionGatewayModule
 from houndmind_ai.act.interlock import Interlock, InterlockLimits
 from houndmind_ai.core.runtime import RuntimeContext
 from houndmind_ai.hal.fake import FakeDogHAL
+from houndmind_ai.hal.sensors import SensorReading
 from houndmind_ai.kernel.commands import Command, CommandBus, Source
 from houndmind_ai.kernel.intents import IntentBoard
 from houndmind_ai.services.api import ControlPlane
@@ -57,6 +58,22 @@ def make_gateway(clock: Clock) -> tuple[MotionGatewayModule, RuntimeContext]:
         board=IntentBoard(clock=clock),
     )
     context = RuntimeContext()
+    context.set(
+        "sensor_reading",
+        SensorReading(
+            distance_cm=100.0,
+            touch="N",
+            sound_detected=False,
+            sound_direction=None,
+            acc=None,
+            gyro=None,
+            timestamp=0.0,
+            distance_valid=True,
+            touch_valid=True,
+            sound_valid=True,
+            imu_valid=True,
+        ),
+    )
     gateway.start(context)
     return gateway, context
 

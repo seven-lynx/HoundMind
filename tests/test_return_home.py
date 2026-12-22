@@ -18,6 +18,7 @@ from houndmind_ai.act.gateway import MotionGatewayModule
 from houndmind_ai.act.interlock import Interlock
 from houndmind_ai.core.config import load_config
 from houndmind_ai.core.runtime import RuntimeContext
+from houndmind_ai.hal.sensors import SensorReading
 from houndmind_ai.kernel.commands import Source
 from houndmind_ai.kernel.intents import IntentBoard
 from houndmind_ai.main import build_modules
@@ -76,6 +77,22 @@ def _context(
     )
     board = IntentBoard(clock=clock)
     context.set("intent_board", board)
+    context.set(
+        "sensor_reading",
+        SensorReading(
+            distance_cm=100.0,
+            touch="N",
+            sound_detected=False,
+            sound_direction=None,
+            acc=None,
+            gyro=None,
+            timestamp=T0,
+            distance_valid=True,
+            touch_valid=True,
+            sound_valid=True,
+            imu_valid=True,
+        ),
+    )
     context.set("localization", _localization(tier, x_cm, y_cm, yaw_deg))
     context.set("mapping_state", {"grid": {"cells": dict(FIXTURE_CELLS if cells is None else cells)}})
     return module, context, board, clock

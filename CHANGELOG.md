@@ -10,6 +10,32 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Inference tiers documented, and a host-tier model configured on the Pi refused** - a Pi 4 has
+  no NPU, runs a 7B Llama-class model at ~1 token/s on 8 GB (~10 s/token on 4 GB), and whisper.cpp
+  tiny/base takes 7.9/16.3 s to encode a 30 s chunk (slower than real time), while Vosk small
+  (40 MB / ~300 MB RAM), openWakeWord and Piper fit on the Pi and YOLOv8n NCNN is 414.73 ms/image
+  at 640 (~2.4 fps). New `docs/INFERENCE.md` names the three tiers (Pi, LAN/cloud host, USB/PCIe
+  accelerator) with those measurements, the machine-memory budget and the config rules.
+  `inference_tier_problems` in `kernel/config_schema.py` refuses a loopback/own-hostname
+  `assistant.base_url` and a Whisper-class `stt.backend` or `vosk_model_path` at load and on a
+  live settings write; `tests/test_config.py` pins the refusals and the LAN/cloud/Vosk passes.
+- **Cue timing, reward contingency, marker pairing and per-cue habituation** - the animal-learning
+  evidence puts short bounds on cue -> outcome and response -> reward gaps and treats cues as
+  competing rather than pooled. `behavior/training.py` adds `TrainingProtocol` and
+  `CueHabituation`; `behavior/fsm.py` records each entry cue with its same-tick outcome in
+  `training_state` and counts habituation per cue name
+  (`habituation:cue:<name>:habituated`). `behavior.training` carries
+  `cue_outcome_max_gap_s` / `reward_max_latency_s` (both `0.5`), `teaching_mode` (refuses a cue
+  whose state has no outcome action), `marker_requires_pairing` and `paired_markers`. A reward
+  without a response, an outcome past the bound, or an unpaired marker is refused; tests are in
+  `tests/test_cue_timing.py` and `tests/test_behavior_lifelike.py`.
+- **Thermal and power soak logging** - a Pi 4 throttles Arm cores from 80 C to 85 C and hard-limits
+  at 85 C, while the 5 V rail needs a real 3 A supply (idle ~0.6 A, stress 1.2-1.25 A, camera
+  ~250 mA, fan ~60 mA; undervoltage below 4.63 V) shared with twelve servos (stall up to 1.2 A
+  each). `python -m tools.soak_thermal` samples `vcgencmd measure_temp` at 1 Hz and
+  `vcgencmd get_throttled` into a CSV, failing at 80 C, any undervoltage flag, throttling on five
+  consecutive samples, or a missing reading. `docs/HARDWARE_TEST.md` gains the supply/fan
+  requirements and section 12's soak procedure; `docs/INSTALL.md` carries the same limits.
 - **Return home when the pose degrades** - after an absolute localization fix (`slam`/`place`/`user`) the
   dog can fall back to `dead_reckoning`; `navigation/home_return.py` watches that tier and, after
   `settings.home_return.demotion_ticks` (ships `10`) consecutive demoted ticks, publishes one
@@ -604,6 +630,32 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **The service now has an OS watchdog and a progress-gated heartbeat** - the systemd unit was
+  `Type=simple` with no `WatchdogSec`, so a wedged Python loop or dead host was not covered by an
+  independent reset, and Bookworm leaves the Pi watchdog off by default. The unit is now
+  `Type=notify` with `WatchdogSec=30`; `core/service_notify.py` sends `READY=1`, `STOPPING=1`, and
+  `WATCHDOG=1` only while the loop, the watchdog module and a started control plane (`api_alive`)
+  have all advanced within 5 s, throttled to one datagram per second. `docs/INSTALL.md` names the
+  `RuntimeWatchdogSec` / `kernel_watchdog_timeout` host-watchdog setting.
+  `tests/test_service_notifier.py` and `tests/test_systemd_unit.py` pin the heartbeat and unit.
+- **A failed servo write or stop now resets the wedged HAT MCU, and shutdown still lies the dog
+  down** - the SunFounder HAT keeps generating PWM from its registers, so an interrupted transfer
+  can wedge the controller until `robot_hat.device.reset_mcu()` pulses MCURST (GPIO 5); no code in
+  `src/` called it. `DogHAL` now carries `reset_mcu()`; `PidogHAL` pulses the vendor line and logs
+  it, and `FakeDogHAL` records the call. `MotorModule` stops the queue and resets on a failed write
+  (tick or worker), after a `stop` command, and on the hardware emergency stop. The runtime starts
+  the loop inside its `finally`, stops modules in reverse start order, and closes the HAL even on a
+  failed required start or an unhandled exception, so the vendor close path (which lies the dog
+  down) still runs. `tests/test_actuator_recovery.py` pins the recovery and shutdown paths.
+- **An answering-but-invalid front sensor no longer authorises a blind walk** - `act/interlock.py`
+  applied the obstacle veto only when `distance_valid` was true, so an invalid or missing front
+  distance skipped the rule and allowed `forward`/`trot`; `hal/vendor.py::read()` stamps a fresh
+  timestamp even on an invalid read, so the watchdog's staleness check did not catch it either. The
+  forward family now requires a valid front distance (a non-positive value also refuses) with
+  `veto: "obstacle"` and an invalid-distance detail, while `backward` and the turns stay available.
+  `safety/sensor_health.py` flags a distance outside 2–400 cm, a jump over 500 cm/s between fresh
+  samples, and a distance or IMU tuple repeated across five fresh samples (stuck-at), as warnings on
+  the health badge. `tests/test_interlock.py` and `tests/test_sensor_health.py` pin the new rule.
 - **The navigator makes a single decision pass per tick, not two** - `navigation/obstacle_avoidance.py::tick`
   held two complete decision blocks, so every tick published two intents, the second shadowed the
   first, `_apply_grid_bias` never reached the emitted turn, and stuck and clear-path events counted

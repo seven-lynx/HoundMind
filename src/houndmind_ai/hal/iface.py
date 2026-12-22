@@ -305,6 +305,16 @@ class DogHAL(Protocol):
         """Stop all actuators immediately. Must be safe to call at any time, repeatedly."""
         ...
 
+    def reset_mcu(self) -> bool:
+        """Pulse the HAT's MCU reset line to clear a wedged servo controller.
+
+        The SunFounder HAT generates PWM from registers the Pi writes; an interrupted transfer
+        can leave the firmware stuck and every later write raising ``OSError``. The vendor's
+        recovery is ``device.reset_mcu()`` on GPIO 5. Motion must be stopped first because a
+        reset drops PWM. Returns ``True`` only when the pulse was actually performed.
+        """
+        ...
+
     def close(self) -> None:
         """Release hardware resources. Idempotent."""
         ...

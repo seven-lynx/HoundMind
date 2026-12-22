@@ -1,5 +1,8 @@
 import pytest
-from houndmind_ai.safety.sensor_health import SensorHealthModule
+from houndmind_ai.safety.sensor_health import (
+    STUCK_SAMPLES,
+    SensorHealthModule,
+)
 from houndmind_ai.hal.sensors import SensorService, SensorReading
 from houndmind_ai.logging.led_manager import LedManagerModule
 
@@ -140,3 +143,111 @@ def test_recovering_clears_the_health_request(monkeypatch) -> None:
     module.tick(context)
 
     assert context.get("led_request:health") is None
+
+
+def sensor_reading(
+    now: float,
+    *,
+    distance_cm: float | None = 100.0,
+    distance_valid: bool = True,
+    acc: tuple[float, float, float] | None = None,
+    gyro: tuple[float, float, float] | None = None,
+    imu_valid: bool = True,
+) -> SensorReading:
+    return SensorReading(
+        distance_cm=distance_cm,
+        touch="N",
+        sound_detected=False,
+        sound_direction=None,
+        acc=acc,
+        gyro=gyro,
+        timestamp=now,
+        distance_valid=distance_valid,
+        touch_valid=True,
+        sound_valid=True,
+        imu_valid=imu_valid,
+    )
+
+
+def drive(monkeypatch, readings):
+    clock = Clock()
+    monkeypatch.setattr("houndmind_ai.safety.sensor_health.time.time", lambda: clock.now)
+    monkeypatch.setattr("houndmind_ai.safety.sensor_health.time.monotonic", lambda: clock.now)
+    context = ReadingContext(readings[0])
+    module = SensorHealthModule("sensor_health", enabled=True)
+    for item in readings:
+        context.reading = item
+        module.tick(context)
+        clock.now += 0.1
+    return context
+
+
+def test_a_repeated_distance_across_fresh_readings_is_flagged_stuck(monkeypatch) -> None:
+    """The vendor stamps a fresh timestamp even when the echo never changes."""
+    readings = [sensor_reading(1000.0 + 0.1 * i, distance_cm=120.0) for i in range(STUCK_SAMPLES)]
+    context = drive(monkeypatch, readings)
+
+    request = context.get("led_request:health")
+    assert request is not None
+    assert request["color"] == "yellow"
+    assert request["details"]["ultrasonic"] == "stuck"
+
+
+def test_a_changing_distance_clears_the_stuck_flag(monkeypatch) -> None:
+    readings = [sensor_reading(1000.0 + 0.1 * i, distance_cm=120.0) for i in range(STUCK_SAMPLES)]
+    readings += [sensor_reading(1000.0 + 0.1 * i, distance_cm=115.0) for i in range(STUCK_SAMPLES, STUCK_SAMPLES + 2)]
+    clock = Clock()
+    monkeypatch.setattr("houndmind_ai.safety.sensor_health.time.time", lambda: clock.now)
+    monkeypatch.setattr("houndmind_ai.safety.sensor_health.time.monotonic", lambda: clock.now)
+    context = ReadingContext(readings[0])
+    module = SensorHealthModule("sensor_health", enabled=True)
+    for item in readings:
+        context.reading = item
+        module.tick(context)
+        clock.now += 0.1
+
+    assert context.get("led_request:health") is None
+
+
+def test_an_out_of_range_distance_is_flagged(monkeypatch) -> None:
+    for value in (500.0, 1.0):
+        context = drive(monkeypatch, [sensor_reading(1000.0, distance_cm=value)])
+        request = context.get("led_request:health")
+        assert request is not None
+        assert request["details"]["ultrasonic"] == "out_of_range"
+
+
+def test_an_impossible_jump_between_fresh_readings_is_flagged(monkeypatch) -> None:
+    readings = [
+        sensor_reading(1000.0, distance_cm=100.0),
+        sensor_reading(1000.1, distance_cm=200.0),
+    ]
+    context = drive(monkeypatch, readings)
+    request = context.get("led_request:health")
+    assert request is not None
+    assert request["details"]["ultrasonic"] == "rate_of_change"
+
+
+def test_a_constant_imu_tuple_is_flagged_stuck_without_marking_distance(monkeypatch) -> None:
+    readings = [
+        sensor_reading(
+            1000.0 + 0.1 * i,
+            distance_cm=100.0 + i,
+            acc=(0.0, 0.0, 9.8),
+            gyro=(0.0, 0.0, 0.0),
+            imu_valid=True,
+        )
+        for i in range(STUCK_SAMPLES)
+    ]
+    context = drive(monkeypatch, readings)
+    request = context.get("led_request:health")
+    assert request is not None
+    assert request["details"]["imu"] == "stuck"
+    assert "ultrasonic" not in request["details"]
+
+
+def test_an_invalid_distance_is_flagged_invalid_not_plausible(monkeypatch) -> None:
+    context = drive(monkeypatch, [sensor_reading(1000.0, distance_cm=100.0, distance_valid=False)])
+    request = context.get("led_request:health")
+    assert request is not None
+    assert request["details"]["ultrasonic"] == "invalid"

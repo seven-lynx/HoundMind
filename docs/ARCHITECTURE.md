@@ -69,7 +69,7 @@ The real tree, not the planned one:
 src/houndmind_ai/
   main.py  __main__.py
   board/      detect.py  rules.py
-  core/       config.py  instance.py  runtime.py  module.py  logging_setup.py
+  core/       config.py  instance.py  runtime.py  module.py  logging_setup.py  service_notify.py
   kernel/     state.py  commands.py  intents.py  registry.py  scheduler.py  supervisor.py
               config_schema.py  actions.py  decisions.py  place.py  place_store.py
               routine.py  routine_store.py
@@ -81,6 +81,7 @@ src/houndmind_ai/
               route_follower.py  home_return.py
   mapping/    mapper.py  path_planner.py  home_map.py  planner.py  rooms.py  room_scale.py
   behavior/   fsm.py  library.py  registry.py  attention.py  habituation.py  routine_runner.py
+              training.py
   perception/ fusion.py  place_views.py
   calibration/ workflow.py
   logging/    event_logger.py  decision_log.py  led_manager.py
@@ -98,7 +99,7 @@ src/tools/    audio_check.py  bench_tick.py  calibrate_servos.py  camera_check.p
               hardware_checkup.py  imu_calibrate.py  installer_verify.py
               list_audio_devices.py  map_inspect.py  place_match.py  replay_decisions.py
               schema_export.py  servo_level.py  slam_replay.py  smoke_test.py  soak_run.py
-              step_calibrate.py  validate_calibration.py  validate_config.py
+              step_calibrate.py  soak_thermal.py  validate_calibration.py  validate_config.py
               validate_phrases.py  validate_routines.py  validate_rtabmap_adapter.py
 ```
 
@@ -281,7 +282,7 @@ loaded by `kernel/actions.py`, and it selects which limits apply without ever ed
 | 4 | `non_motion` | Accepted here — `rgb`, `sound`, `speak`, `head`, `rpy`. A flat battery must not stop the dog saying the battery is flat. |
 | 5 | Tilt latch | Posture, expression and locomotion refused until a human clears it. Latched from a **valid** IMU only. |
 | 6 | Low voltage | The same three classes refused below `min_battery_v`, and only when the reading is valid. With `settings.movement.sag_margin_v` set (`0` by default, so nothing changes until it is), the lowest reading of the last 2 s is judged against `min_battery_v + sag_margin_v` instead and refused as `veto: "sag"` — the loaded rail, which is what #389 measured. |
-| 7 | Obstacle veto | `locomotion`, **forward family** only: the last **valid** distance ≤ `emergency_stop_cm`. |
+| 7 | Obstacle veto | `locomotion`, **forward family** only: an invalid or absent front distance, or a valid distance ≤ `emergency_stop_cm`. Blind is refused as an obstacle; the detail names the invalid reading. |
 | 8 | Speed clamp | `speed` clamped to `max_speed`; the clamp is logged once per session. |
 
 `forward`, `backward`, `turn_left`, `turn_right` and `trot` are `locomotion` in every repertoire.
@@ -293,7 +294,8 @@ corner.
 
 Every veto returns `accepted: false` **with a reason string**, and emits an event. A silent refusal is
 a bug — the operator would have no way to learn why the dog did not move. The obstacle and tilt checks
-read the validity flags, so a broken sensor can neither veto motion forever nor authorise it.
+read the validity flags: a broken front sensor cannot authorise a blind forward run, and refusing
+only the forward family leaves retreat and the turns available so it cannot pin the dog in a corner.
 
 The mode policy (`MODE_ALLOWED_SOURCES`, `kernel/commands.py:81`) is a separate, earlier gate: it
 decides *which producer may ask* in the current mode, and the interlock decides whether the winner's
@@ -362,11 +364,18 @@ recommends.
 - `kernel/supervisor.py` restarts resources with exponential backoff and a cap. A watchdog must never
   emit a *motion* recovery that puts the dog in a pose nobody asked for; the safe recovery from any
   fault is **stop the actuators and report**, not "lie down".
+- A failed servo write stops the queue and pulses the HAT's MCU reset line (`reset_mcu()`, MCURST on
+  GPIO 5), because an interrupted I2C transfer can wedge the controller that keeps generating PWM.
+  A `stop` command and the hardware emergency stop also reset after halting. The runtime closes the
+  HAL even when a required module fails to start or an unhandled exception ends the run, so the
+  vendor close path (which lies the dog down) still runs; modules stop in reverse start order so the
+  motor worker is down before the HAL closes.
 
 ### 8.1 A process restart resumes the runtime, never the motion
 
 `systemd` owns the process (`packaging/systemd/houndmind.service`): SIGTERM ends the loop on a tick
-boundary and closes the HAL (#212), `Restart=on-failure` brings a crashed run back, and three failed
+boundary and closes the HAL (#212); an unhandled failure or a failed required start unwinds through
+the same `finally` shutdown path, `Restart=on-failure` brings a crashed run back, and three failed
 starts in a minute stop the unit rather than loop it. What comes back after a reboot is the module
 set, the control plane and the sensors.
 

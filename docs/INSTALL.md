@@ -90,6 +90,16 @@ first symptom is not a warning: the Pi browns out and reboots, which reads exact
 runtime cannot prevent it, and `sensors.battery_poll_s` only reports what the HAT measures after the
 fact.
 
+**Supply and cooling.** A Raspberry Pi 4 needs a genuine **5 V 3 A** USB-C supply (15 W); its bare
+board draws about 0.6 A idle and 1.2-1.25 A under stress, the camera about 250 mA, and a 5 V fan
+about 60 mA. Undervoltage is logged below **4.63 V**. Fit a **fan and vents**: the Pi 4 throttles
+Arm cores from **80 C to 85 C** and hard-limits at **85 C**, and an unventilated case reached
+throttling in under 10 minutes under load. The twelve servos share the HAT rail (a stalled servo
+can draw up to 1.2 A), so keep the pack charged and the USB-C supply attached for extended runs.
+`docs/HARDWARE_TEST.md` [section 12](HARDWARE_TEST.md#12-thermal-and-power-soak) is the soak that
+logs `vcgencmd measure_temp` at 1 Hz and `vcgencmd get_throttled` and treats sustained throttling
+or undervoltage as failure.
+
 Check the rail before a run, and after any reboot nobody asked for:
 
 ```bash
@@ -493,6 +503,15 @@ sudo systemctl restart houndmind
 The unit is in the tree at `packaging/systemd/houndmind.service`, with three placeholders
 (`@HOUNDMIND_USER@`, `@HOUNDMIND_ROOT@`, `@HOUNDMIND_PYTHON@`) that the installer fills from the
 account and checkout it ran with. Passing `--no-service` skips the step.
+
+The unit is `Type=notify` with `WatchdogSec=30`: the runtime sends `READY=1` once its modules
+start, and `WATCHDOG=1` only while the main loop, the watchdog module and the control plane are all
+advancing. A wedged interpreter or dead sensor thread misses that window; systemd fails the unit
+and `Restart=on-failure` starts a fresh one. The host-level watchdog is off by default on
+Raspberry Pi OS Bookworm. To have the Pi reboot if systemd itself stops answering, add
+`RuntimeWatchdogSec=15s` under `[Manager]` in `/etc/systemd/system.conf` (or
+`kernel_watchdog_timeout=15` in `/boot/firmware/config.txt`), then reboot and confirm the kernel
+watchdog is active.
 
 To install it by hand — the case for a device that was set up before the unit existed — render the
 three values from the checkout that is actually there, rather than editing the template:

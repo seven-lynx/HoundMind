@@ -69,6 +69,13 @@ def _pidog_version() -> str:
         return "unknown version"
 
 
+def _pulse_mcu_reset() -> None:
+    """Pulse the Robot HAT's MCU reset line through the vendor module (MCURST, GPIO 5)."""
+    from robot_hat import device  # type: ignore[import-not-found]
+
+    device.reset_mcu()
+
+
 # One vendor entry point per offset group. They replace the whole list, which is why
 # `apply_offsets` reads the current values before it writes.
 _GROUP_SETTERS = {
@@ -1011,6 +1018,23 @@ class PidogHAL:
         """Stop motion now: clear the queued actions, then ask the vendor to halt."""
         with self._bus:
             self._stop_locked()
+
+    def reset_mcu(self) -> bool:
+        """Pulse the MCU reset line to clear a wedged servo controller (#research 2).
+
+        `Pidog()` resets the MCU in its constructor, but constructing a second one would start a
+        second set of vendor threads against the same I2C bus. This calls the same recovery
+        (`robot_hat.device.reset_mcu()`, MCURST/GPIO 5) without reconstructing. The caller must
+        have stopped motion first: the reset drops PWM.
+        """
+        with self._bus:
+            try:
+                _pulse_mcu_reset()
+            except Exception as exc:  # noqa: BLE001 - a failed recovery is reported, not fatal
+                logger.warning("Servo HAT MCU reset failed: %s", exc)
+                return False
+            logger.warning("Servo HAT MCU reset (MCURST pulsed)")
+            return True
 
     def _stop_locked(self) -> None:
         flow = self._action_flow

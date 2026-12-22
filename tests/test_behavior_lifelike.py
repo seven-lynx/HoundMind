@@ -258,6 +258,63 @@ def test_the_cue_volume_is_defaulted_and_clamped():
     assert cue(cue_volume="loud")["volume"] == 60
 
 
+def test_teaching_mode_refuses_a_cue_with_no_outcome_expression(monkeypatch, caplog):
+    """A cue that predicts no outcome teaches nothing (and latent inhibition) in teaching mode."""
+    mod, ctx, board = _module(
+        monkeypatch,
+        state_expressions={"alert": {"sound": "single_bark_1"}},
+        cue_sounds=CUE_SOUNDS,
+        training={"teaching_mode": True},
+    )
+    with caplog.at_level("WARNING"):
+        ctx.set("perception", {"touch": "P", "touch_valid": True})
+        mod.tick(ctx)
+
+    command = board.find(Source.BEHAVIOUR)
+    assert command.action == "bark"
+    assert "cue" not in command.params
+    assert "Teaching cue for state alert refused" in caplog.text
+
+
+def test_teaching_mode_keeps_a_cue_with_its_outcome_on_the_same_tick(monkeypatch):
+    mod, ctx, board = _module(
+        monkeypatch,
+        state_expressions={"alert": {"action": "head_up_down", "sound": "single_bark_1"}},
+        cue_sounds=CUE_SOUNDS,
+        training={"teaching_mode": True},
+    )
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
+    mod.tick(ctx)
+
+    command = board.find(Source.BEHAVIOUR)
+    assert command.action == "head_up_down"
+    assert command.params["cue"]["name"] == "single_bark_1"
+    state = ctx.get("training_state")
+    assert state["last_cue"] == "single_bark_1"
+    assert state["last_outcome"] == "head_up_down"
+    assert state["last_cue_outcome_gap_s"] == 0.0
+    assert state["cue_outcome_max_gap_s"] == 0.5
+
+
+def test_habituation_is_tracked_per_cue_name(monkeypatch):
+    mod, ctx, _board = _module(
+        monkeypatch,
+        habituation_enabled=True,
+        habituation_threshold=2,
+        habituation_recovery_s=30.0,
+    )
+    settings = ctx.get("settings")["behavior"]
+    bark = {"name": "single_bark_1", "volume": 60}
+    woo = {"name": "woohoo", "volume": 60}
+
+    assert mod._cue_after_habituation(ctx, settings, bark, 1000.0) == bark
+    assert ctx.get("habituation:cue:single_bark_1:habituated") is False
+    assert mod._cue_after_habituation(ctx, settings, bark, 1001.0) is None
+    assert ctx.get("habituation:cue:single_bark_1:habituated") is True
+    assert mod._cue_after_habituation(ctx, settings, woo, 1002.0) == woo
+    assert ctx.get("habituation:cue:woohoo:habituated") is False
+
+
 def test_a_beat_without_a_cue_publishes_no_params(monkeypatch):
     mod, ctx, board = _module(
         monkeypatch,

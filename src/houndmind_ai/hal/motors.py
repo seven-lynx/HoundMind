@@ -262,6 +262,8 @@ class MotorModule(Module):
                     return
             else:
                 self.hal.action(action, payload)
+                if action == "stop":
+                    self._reset_hat_mcu("stop")
                 if followup is not None and not self._queue_followup(followup):
                     followup = None
             # Retract whatever was there: it was either handed to the worker above or dropped as
@@ -273,7 +275,7 @@ class MotorModule(Module):
             self.last_action_ts = now
             self.rate_limited = 0
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Motor action failed: %s", exc)
+            self._recover_actuator(exc)
             self.disable(str(exc))
 
     def _play_cue(self, action: str, params: Any) -> None:
@@ -331,17 +333,27 @@ class MotorModule(Module):
         self.deferred = 0
         return True
 
-    @staticmethod
     def _run_step(
+        self,
         hal: DogHAL,
         action: str,
         payload: dict[str, Any],
         then: Callable[[], None] | None,
     ) -> None:
         """One step, then whatever trails it. The worker runs this, never the decision loop."""
-        hal.action(action, payload)
+        try:
+            hal.action(action, payload)
+            if action == "stop":
+                self._reset_hat_mcu("stop")
+        except Exception as exc:  # noqa: BLE001 - recover the bus, then let the worker log it
+            self._recover_actuator(exc)
+            raise
         if then is not None:
-            then()
+            try:
+                then()
+            except Exception as exc:  # noqa: BLE001
+                self._recover_actuator(exc)
+                raise
 
     def _followup_job(self, context) -> Callable[[], None] | None:
         """The retreat the navigation layer asked for, as a runnable job, or None.
@@ -372,7 +384,15 @@ class MotorModule(Module):
         worker = self.worker
         if worker is None:
             return False
-        return worker.submit("followup", job)
+
+        def guarded() -> None:
+            try:
+                job()
+            except Exception as exc:  # noqa: BLE001
+                self._recover_actuator(exc)
+                raise
+
+        return worker.submit("followup", guarded)
 
     def _run_followup(self, context, followup: dict) -> None:
         """The retreat itself: the backward steps, then the turn. Runs on the motor worker."""
@@ -472,8 +492,39 @@ class MotorModule(Module):
             return
         try:
             self.hal.stop()
+            self._reset_hat_mcu("emergency stop")
         except Exception:  # noqa: BLE001
             logger.warning("HAL stop failed", exc_info=True)
+
+    def _recover_actuator(self, exc: Exception) -> None:
+        """Stop motion and reset the HAT MCU after a failed servo write."""
+        logger.warning(
+            "Motor action failed: %s; stopping and resetting the servo HAT MCU", exc
+        )
+        if self.hal is None:
+            return
+        try:
+            self.hal.stop()
+        except Exception:  # noqa: BLE001
+            logger.warning("HAL stop failed during actuator recovery", exc_info=True)
+        self._reset_hat_mcu("failed write")
+
+    def _reset_hat_mcu(self, reason: str) -> bool:
+        hal = self.hal
+        if hal is None:
+            return False
+        resetter = getattr(hal, "reset_mcu", None)
+        if not callable(resetter):
+            logger.warning("HAL has no reset_mcu(); HAT MCU not reset after %s", reason)
+            return False
+        try:
+            ok = bool(resetter())
+        except Exception:  # noqa: BLE001
+            logger.warning("HAT MCU reset after %s failed", reason, exc_info=True)
+            return False
+        if ok and reason != "failed write":
+            logger.info("HAT MCU reset after %s", reason)
+        return ok
 
     def _head_follow_config(
         self, context

@@ -14,6 +14,7 @@ from houndmind_ai.kernel.actions import action_classes_payload, check_repertoire
 from houndmind_ai.kernel.config_schema import (
     ConfigError,
     Problem,
+    inference_tier_problems,
     validate_config_tree,
 )
 
@@ -187,6 +188,9 @@ def load_config(path: Path | None = None) -> Config:
     profile = resolve_profile(raw)
     raw = _apply_profile_overrides(raw, profile)
     config = Config.from_dict(raw, profile=profile)
+    tier_problems = inference_tier_problems(config.settings)
+    if tier_problems:
+        raise ConfigError(tier_problems)
     # Remember the file, so `PATCH /config` can persist a live change into the file the runtime
     # actually read (#174) instead of a guessed default path.
     config.path = config_path

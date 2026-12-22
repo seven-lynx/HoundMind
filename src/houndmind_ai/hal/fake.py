@@ -54,6 +54,7 @@ class FakeDogHAL:
         self.sounds: list[tuple[str, int]] = []
         self.speeches: list[tuple[str, int]] = []
         self.stop_count = 0
+        self.reset_mcu_count = 0
         self.closed = False
 
         self._distance_cm: float | None = None
@@ -247,6 +248,11 @@ class FakeDogHAL:
     def stop(self) -> None:
         self.stop_count += 1
         self.calls.append(("stop", {}))
+
+    def reset_mcu(self) -> bool:
+        """Record the recovery pulse; the fake HAT has no shared MCU to wedge."""
+        self.reset_mcu_count += 1
+        return True
 
     def close(self) -> None:
         self.closed = True
