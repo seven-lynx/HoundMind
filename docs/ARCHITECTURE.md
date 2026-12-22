@@ -372,6 +372,14 @@ that was mid-run is lost rather than replayed. That is the rule the restart poli
 robot that resumes a trajectory after an unexplained reboot is a robot that moves without being
 asked. The next start reports how the previous one ended instead (`core/instance.py`, #214).
 
+A fresh start always begins in `mode idle` (`kernel/commands.py::DEFAULT_MODE`; `runtime_mode` is not
+persisted), and `idle` admits every source. The shipped `behavior.autonomy_enabled: false` keeps
+behaviour in its idle posture, so no gait is published; if an operator sets the key `true`,
+`BehaviorModule.tick` draws on its **first tick** after boot (its autonomy clock starts at zero) and
+a `patrol` or `explore` draw publishes a gait intent the gateway resolves on the next tick.
+`navigation` and `scanning` resume in `idle` regardless: navigation publishes `stand` or an obstacle
+reaction, and scanning sweeps the head. Set `mode rest` after a restart if the dog must stay still.
+
 ---
 
 ## 9. Testing strategy
