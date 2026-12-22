@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float, as_int
+
 __all__ = [
     "CURRENT_VERSION",
     "DEFAULT_CELL_SIZE_CM",
@@ -88,27 +90,6 @@ EMPTY_WHEN_ABSENT: tuple[str, ...] = ("objects", "joints")
 JOINT_DISAGREEMENT_TOLERANCE = 0.05
 
 
-def _safe_float(value: Any, default: float) -> float:
-    """A finite float, or the default. `True` is not a measurement and NaN is not a distance."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    return number if math.isfinite(number) else default
-
-
-def _safe_int(value: Any, default: int) -> int:
-    """An int, or the default. A string such as `"three"` is not a count."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def document_point_to_runtime(point: Any) -> tuple[float, float]:
     """A document point `[x = left, y = forward]` as the runtime's `(forward_cm, left_cm)`.
 
@@ -143,7 +124,7 @@ def _point2(point: Any) -> tuple[float, float]:
     values = list(point)[:2]
     while len(values) < 2:
         values.append(0.0)
-    return _safe_float(values[0], 0.0), _safe_float(values[1], 0.0)
+    return as_float(values[0], 0.0), as_float(values[1], 0.0)
 
 
 @dataclass(frozen=True)
@@ -400,8 +381,8 @@ def scale_source_for(rooms: Any) -> str:
         size = room.get("size_cm")
         if not isinstance(size, Mapping):
             continue
-        width = _safe_float(size.get("width_cm"), 0.0)
-        depth = _safe_float(size.get("depth_cm"), 0.0)
+        width = as_float(size.get("width_cm"), 0.0)
+        depth = as_float(size.get("depth_cm"), 0.0)
         if width > 0 and depth > 0:
             return "user"
     return "unmeasured"
@@ -435,7 +416,7 @@ def _bounded_cells(cells: Mapping[str, Any], max_cells: int) -> tuple[dict[str, 
             ix_text, iy_text = str(key).split(",", 1)
             int(ix_text)
             int(iy_text)
-            hits = _safe_int(raw, 0)
+            hits = as_int(raw, 0)
         except (TypeError, ValueError):
             continue
         if hits <= 0:
@@ -470,18 +451,18 @@ class HomeMap:
     @property
     def rev(self) -> int:
         """The edit generation a `PUT /map` has to match. A scan save never bumps it."""
-        return _safe_int(self.meta.get("rev"), 0)
+        return as_int(self.meta.get("rev"), 0)
 
     @property
     def cell_size_cm(self) -> float:
-        size = _safe_float(self.meta.get("cell_size_cm"), DEFAULT_CELL_SIZE_CM)
+        size = as_float(self.meta.get("cell_size_cm"), DEFAULT_CELL_SIZE_CM)
         return size if size > 0 else DEFAULT_CELL_SIZE_CM
 
     @property
     def grid_size(self) -> tuple[int, int]:
         raw = self.meta.get("grid_size")
         if isinstance(raw, (list, tuple)) and len(raw) == 2:
-            return (_safe_int(raw[0], 100), _safe_int(raw[1], 100))
+            return (as_int(raw[0], 100), as_int(raw[1], 100))
         return (100, 100)
 
     def as_grid(self) -> dict[str, Any]:
@@ -546,11 +527,11 @@ def _windowed_samples(samples: Any, settings: Mapping[str, Any], now: float) -> 
     if not isinstance(samples, list):
         return []
     kept = [dict(entry) for entry in samples if isinstance(entry, Mapping)]
-    max_age_s = _safe_float(settings.get("home_map_max_age_s"), 0.0)
+    max_age_s = as_float(settings.get("home_map_max_age_s"), 0.0)
     if max_age_s > 0:
         cutoff = now - max_age_s
-        kept = [entry for entry in kept if _safe_float(entry.get("timestamp"), 0.0) >= cutoff]
-    max_samples = _safe_int(settings.get("home_map_max_samples"), 0)
+        kept = [entry for entry in kept if as_float(entry.get("timestamp"), 0.0) >= cutoff]
+    max_samples = as_int(settings.get("home_map_max_samples"), 0)
     if max_samples > 0 and len(kept) > max_samples:
         kept = kept[-max_samples:]
     return kept
@@ -574,14 +555,14 @@ def build_document(
     user owns everything else.
     """
     stamp = time.time() if now is None else float(now)
-    cell_size_cm = _safe_float(settings.get("cell_size_cm"), DEFAULT_CELL_SIZE_CM)
+    cell_size_cm = as_float(settings.get("cell_size_cm"), DEFAULT_CELL_SIZE_CM)
     if cell_size_cm <= 0:
         cell_size_cm = DEFAULT_CELL_SIZE_CM
 
     grid_size = settings.get("grid_size")
     if not (isinstance(grid_size, (list, tuple)) and len(grid_size) == 2):
         grid_size = (100, 100)
-    max_cells = _safe_int(settings.get("home_map_max_cells"), DEFAULT_MAX_CELLS)
+    max_cells = as_int(settings.get("home_map_max_cells"), DEFAULT_MAX_CELLS)
 
     grid = mapping_state.get("grid")
     raw_cells = grid.get("cells") if isinstance(grid, Mapping) else None
@@ -596,7 +577,7 @@ def build_document(
         angles = last_sweep.get("angles")
         if isinstance(angles, Mapping):
             for key, value in angles.items():
-                distance = _safe_float(value, 0.0)
+                distance = as_float(value, 0.0)
                 if distance > 0:
                     sweep[str(key)] = distance
 
@@ -606,13 +587,13 @@ def build_document(
     document: dict[str, Any] = {
         "version": CURRENT_VERSION,
         "meta": {
-            "rev": _safe_int(previous_meta.get("rev"), 0),
-            "created_at": _safe_float(previous_meta.get("created_at"), stamp),
+            "rev": as_int(previous_meta.get("rev"), 0),
+            "created_at": as_float(previous_meta.get("created_at"), stamp),
             "saved_at": stamp,
             "updated_at": stamp,
             "source": "scan",
             "cell_size_cm": cell_size_cm,
-            "grid_size": [_safe_int(grid_size[0], 100), _safe_int(grid_size[1], 100)],
+            "grid_size": [as_int(grid_size[0], 100), as_int(grid_size[1], 100)],
             "home_map_max_cells": max_cells,
             "cells_truncated": truncated,
             "opening_min_width_cm": settings.get("opening_min_width_cm", 60),
@@ -684,8 +665,8 @@ def _point(value: Any) -> tuple[float, float] | None:
     """One document point, `[x, y]` in cm, or None when the pair is not two numbers."""
     if not isinstance(value, (list, tuple)) or len(value) != 2:
         return None
-    x = _safe_float(value[0], math.nan)
-    y = _safe_float(value[1], math.nan)
+    x = as_float(value[0], math.nan)
+    y = as_float(value[1], math.nan)
     if math.isnan(x) or math.isnan(y):
         return None
     return (x, y)
@@ -777,9 +758,9 @@ def _transform_from(raw: Any) -> RoomTransform | None:
     translate = raw.get("translate_cm")
     if not isinstance(translate, Sequence) or isinstance(translate, (str, bytes)) or len(translate) != 2:
         return None
-    dx = _safe_float(translate[0], math.nan)
-    dy = _safe_float(translate[1], math.nan)
-    degrees = _safe_float(raw.get("rotation_deg", 0.0), math.nan)
+    dx = as_float(translate[0], math.nan)
+    dy = as_float(translate[1], math.nan)
+    degrees = as_float(raw.get("rotation_deg", 0.0), math.nan)
     if math.isnan(dx) or math.isnan(dy) or math.isnan(degrees):
         return None
     return RoomTransform((dx, dy), degrees)
@@ -813,9 +794,9 @@ def _object_problems(objects: Sequence[Any], walls: Any) -> list[str]:
         if length is None:
             problems.append(f"{label} stands against {wall_id}, whose endpoints are not two points")
             continue
-        start = _safe_float(entry.get("start_cm"), -1.0)
-        width = _safe_float(entry.get("width_cm"), -1.0)
-        depth = _safe_float(entry.get("depth_cm"), -1.0)
+        start = as_float(entry.get("start_cm"), -1.0)
+        width = as_float(entry.get("width_cm"), -1.0)
+        depth = as_float(entry.get("depth_cm"), -1.0)
         if start < 0 or width <= 0 or depth <= 0:
             problems.append(f"{label} needs start_cm at or above 0 and a positive width_cm and depth_cm")
             continue
@@ -899,7 +880,7 @@ def validate_document(raw: Any) -> HomeMapLoad:
         return HomeMapLoad(None, problems=("the file is not a JSON object",), reason="wrong shape")
 
     notes: list[str] = []
-    version = _safe_int(raw.get("version"), 0)
+    version = as_int(raw.get("version"), 0)
     if version > CURRENT_VERSION:
         return HomeMapLoad(
             None,
@@ -922,7 +903,7 @@ def validate_document(raw: Any) -> HomeMapLoad:
     cells_raw = grid_raw.get("cells") if isinstance(grid_raw, Mapping) else raw.get("cells")
     if isinstance(cells_raw, Mapping):
         cells, truncated = _bounded_cells(
-            cells_raw, _safe_int(meta.get("home_map_max_cells"), DEFAULT_MAX_CELLS)
+            cells_raw, as_int(meta.get("home_map_max_cells"), DEFAULT_MAX_CELLS)
         )
         if truncated:
             notes.append("the grid was longer than the cap; only the strongest cells were kept")
@@ -938,7 +919,7 @@ def validate_document(raw: Any) -> HomeMapLoad:
     sweep_raw = raw.get("sweep")
     if isinstance(sweep_raw, Mapping):
         for key, value in sweep_raw.items():
-            distance = _safe_float(value, 0.0)
+            distance = as_float(value, 0.0)
             if distance > 0:
                 sweep[str(key)] = distance
 

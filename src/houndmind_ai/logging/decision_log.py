@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from houndmind_ai.core.module import Module
-from houndmind_ai.hal.iface import as_int
+from houndmind_ai.hal.iface import as_float, as_int
 from houndmind_ai.kernel.decisions import (
     DEFAULT_MAX_ENTRIES,
     DecisionRecord,
@@ -48,17 +48,6 @@ __all__ = ["DEFAULT_MAX_MB", "DEFAULT_PATH", "DecisionLogModule"]
 
 DEFAULT_PATH = "logs/houndmind_decisions.jsonl"
 DEFAULT_MAX_MB = 5.0
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """Coerce a config value, treating None/""/junk/NaN as missing."""
-    try:
-        if value is None or value == "":
-            return default
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    return default if number != number else number
 
 
 class DecisionLogModule(Module):
@@ -135,7 +124,7 @@ class DecisionLogModule(Module):
         fresh one is started, which bounds the disk cost at twice the cap. A second copy is
         enough to answer "what happened just before this".
         """
-        max_mb = _safe_float(settings.get("decision_log_max_mb"), DEFAULT_MAX_MB)
+        max_mb = as_float(settings.get("decision_log_max_mb"), DEFAULT_MAX_MB)
         max_bytes = int(max_mb * 1024 * 1024)
         if max_bytes <= 0 or not path.exists():
             return

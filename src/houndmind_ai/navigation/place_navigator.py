@@ -45,6 +45,7 @@ from difflib import get_close_matches
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 from houndmind_ai.kernel.commands import Source
 from houndmind_ai.kernel.place import DEFAULT_ANCHOR, DEFAULT_CONFIDENCE_STEP, Place
 from houndmind_ai.kernel.place_store import DEFAULT_PLACES_PATH, PlaceStore
@@ -77,19 +78,6 @@ _STOP = "stop"
 # Derived, not spelled: the gateway writes `source.name.lower()` into the command payload, so a
 # literal here would be a second definition of the spelling.
 _PLACE_SOURCE = Source.PLACE.name.lower()
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """A number from config or the context, or the default. Never `float(x)` bare."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    if not math.isfinite(number):
-        return default
-    return number
 
 
 def _places_settings(context) -> Mapping[str, Any]:
@@ -380,14 +368,14 @@ class PlaceNavigatorModule(Module):
         if command.get("canonical_action") != _FORWARD:
             return counted
 
-        step = max(0.0, _safe_float(_places_settings(context).get("step_cm"), DEFAULT_STEP_CM))
+        step = max(0.0, as_float(_places_settings(context).get("step_cm"), DEFAULT_STEP_CM))
         return replace(counted, walked_cm=goal.walked_cm + step)
 
     def _publish(self, context, goal: PlaceGoal) -> PlaceGoal:
         """Decide the next step. Arrival and failure are decisions too, and both end the goal."""
         settings = _places_settings(context)
-        tolerance = max(0.0, _safe_float(settings.get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
-        timeout_s = _safe_float(settings.get("timeout_s"), DEFAULT_TIMEOUT_S)
+        tolerance = max(0.0, as_float(settings.get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
+        timeout_s = as_float(settings.get("timeout_s"), DEFAULT_TIMEOUT_S)
 
         # 1. Arrived. Checked before the timeout so a goal that just made it is not abandoned on
         #    the same tick, and before the heading so a place at zero distance needs no heading.
@@ -405,7 +393,7 @@ class PlaceNavigatorModule(Module):
 
         # 4. Orient first, then advance — the local sequence §6.3 describes, one step at a time.
         turn_tolerance = abs(
-            _safe_float(settings.get("turn_tolerance_deg"), DEFAULT_TURN_TOLERANCE_DEG)
+            as_float(settings.get("turn_tolerance_deg"), DEFAULT_TURN_TOLERANCE_DEG)
         )
         error = heading_error(goal.place.heading_deg, heading)
         action = _FORWARD
@@ -450,7 +438,7 @@ class PlaceNavigatorModule(Module):
         """
         if self.store is None:  # pragma: no cover - `_accept` refuses without one
             return goal
-        step = _safe_float(
+        step = as_float(
             _places_settings(context).get("confidence_step"), DEFAULT_CONFIDENCE_STEP
         )
         updated, problems = self.store.record_visit(goal.place.id, arrived=arrived, step=step)

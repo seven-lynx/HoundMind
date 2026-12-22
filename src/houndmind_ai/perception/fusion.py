@@ -32,6 +32,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 
 __all__ = [
     "DEFAULT_OCCUPANCY_MAX_AGE_S",
@@ -50,19 +51,6 @@ DEFAULT_OCCUPANCY_MIN_FRAMES = 3
 DEFAULT_OCCUPANCY_RELEASE_FRAMES = 5
 
 
-def _safe_float(v: Any, default: float = 0.0) -> float:
-    """A float, or the default. `None`, non-numbers and NaN are all missing, never zero."""
-    if v is None or isinstance(v, bool):
-        return default
-    try:
-        value = float(v)
-    except (TypeError, ValueError):
-        return default
-    if not math.isfinite(value):
-        return default
-    return value
-
-
 def _opt_float(v: Any) -> float | None:
     """The value as a float, or `None` when it is missing — for a timestamp, where 0 is a value."""
     if v is None or isinstance(v, bool):
@@ -74,16 +62,6 @@ def _opt_float(v: Any) -> float | None:
     if not math.isfinite(value):
         return None
     return value
-
-
-def _safe_int(v: Any, default: int) -> int:
-    """An int, or the default. A string such as `"three"` is not a count and takes the default."""
-    if v is None or isinstance(v, bool):
-        return default
-    try:
-        return int(v)
-    except (TypeError, ValueError):
-        return default
 
 
 class PerceptionModule(Module):
@@ -141,10 +119,10 @@ class PerceptionModule(Module):
         """
         settings = (context.get("settings") or {}).get("perception", {})
         cfg = settings.get("occupancy", {}) if isinstance(settings, Mapping) else {}
-        max_age_s = _safe_float(cfg.get("max_age_s"), DEFAULT_OCCUPANCY_MAX_AGE_S)
-        min_frames = max(1, _safe_int(cfg.get("min_frames"), DEFAULT_OCCUPANCY_MIN_FRAMES))
+        max_age_s = as_float(cfg.get("max_age_s"), DEFAULT_OCCUPANCY_MAX_AGE_S)
+        min_frames = max(1, as_int(cfg.get("min_frames"), DEFAULT_OCCUPANCY_MIN_FRAMES))
         release_frames = max(
-            1, _safe_int(cfg.get("release_frames"), DEFAULT_OCCUPANCY_RELEASE_FRAMES)
+            1, as_int(cfg.get("release_frames"), DEFAULT_OCCUPANCY_RELEASE_FRAMES)
         )
 
         faces = context.get("faces")
@@ -216,8 +194,8 @@ class PerceptionModule(Module):
         # This is intentionally coarse — it emits a `pose_hint` into the
         # context for downstream modules to use as a soft localization cue.
         fusion_cfg = settings.get("fusion", {}) if isinstance(settings, dict) else {}
-        anchor_max_cm = _safe_float(fusion_cfg.get("fusion_anchor_distance_cm", 120), 120.0)
-        min_conf = _safe_float(fusion_cfg.get("fusion_min_confidence", 0.3), 0.3)
+        anchor_max_cm = as_float(fusion_cfg.get("fusion_anchor_distance_cm", 120), 120.0)
+        min_conf = as_float(fusion_cfg.get("fusion_min_confidence", 0.3), 0.3)
 
         # `obstacle` keeps the shape it shipped with — a positive range under the threshold, and
         # `False` when there is no range at all — because a client reading the bool must not have to
@@ -259,15 +237,15 @@ class PerceptionModule(Module):
                     hint = {
                         "timestamp": getattr(reading, "timestamp", None) or None,
                         "type": "anchor_distance",
-                        "distance_cm": _safe_float(distance, 0.0),
-                        "heading_deg": _safe_float(heading, 0.0),
+                        "distance_cm": as_float(distance, 0.0),
+                        "heading_deg": as_float(heading, 0.0),
                         "confidence": min(
                             1.0,
-                            (anchor_max_cm - _safe_float(distance, 0.0)) / max(1.0, anchor_max_cm),
+                            (anchor_max_cm - as_float(distance, 0.0)) / max(1.0, anchor_max_cm),
                         ),
                     }
                     # Apply min confidence filter.
-                    if _safe_float(hint.get("confidence", 0.0), 0.0) >= min_conf:
+                    if as_float(hint.get("confidence", 0.0), 0.0) >= min_conf:
                         context.set("pose_hint", hint)
         except Exception:
             logger.debug("pose_hint calc failed", exc_info=True)

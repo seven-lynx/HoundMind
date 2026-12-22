@@ -26,6 +26,8 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float
+
 #: The sensor's sensitivity at the ranges `sh3001_init` configures (`sh3001.py:16-17`).
 NOMINAL_ACC_LSB_PER_G = 16384.0
 NOMINAL_GYRO_LSB_PER_DPS = 16.4
@@ -47,15 +49,6 @@ ORIENTATIONS: tuple[str, ...] = (
 POSE_ORDER = ("+X", "-X", "+Y", "-Y", "+Z", "-Z")
 
 
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
 def to_raw(
     acc_g: Sequence[float],
     scale: Sequence[float],
@@ -74,9 +67,9 @@ def to_raw(
     stored_bias = bias if bias is not None else zero
     startup_offset = offset if offset is not None else zero
     return [
-        _safe_float(acc_g[index], 0.0) * _safe_float(scale[index], NOMINAL_ACC_LSB_PER_G)
-        + _safe_float(stored_bias[index], 0.0)
-        - _safe_float(startup_offset[index], 0.0)
+        as_float(acc_g[index], 0.0) * as_float(scale[index], NOMINAL_ACC_LSB_PER_G)
+        + as_float(stored_bias[index], 0.0)
+        - as_float(startup_offset[index], 0.0)
         for index in range(3)
     ]
 
@@ -88,7 +81,7 @@ def solve(poses: Sequence[Sequence[float]]) -> dict[str, list[float]]:
     bias: list[float] = []
     scale: list[float] = []
     for axis in range(3):
-        values = [_safe_float(pose[axis], 0.0) for pose in poses]
+        values = [as_float(pose[axis], 0.0) for pose in poses]
         low, high = min(values), max(values)
         bias.append(round((high + low) / 2.0, 3))
         span = (high - low) / 2.0
@@ -109,7 +102,7 @@ def coverage(poses: Sequence[Sequence[float]]) -> tuple[bool, list[str]]:
         return False, ["no samples"]
     problems: list[str] = []
     for axis, name in enumerate("XYZ"):
-        values = [_safe_float(pose[axis], 0.0) for pose in poses]
+        values = [as_float(pose[axis], 0.0) for pose in poses]
         high = max(values) / NOMINAL_ACC_LSB_PER_G
         low = min(values) / NOMINAL_ACC_LSB_PER_G
         if high < COVERAGE_MIN_G:
@@ -121,7 +114,7 @@ def coverage(poses: Sequence[Sequence[float]]) -> tuple[bool, list[str]]:
 
 def magnitude_g(acc_g: Sequence[float]) -> float:
     """|acc| in g - 1.00 at rest, and the number that says whether a calibration worked."""
-    return sum(_safe_float(value, 0.0) ** 2 for value in acc_g) ** 0.5
+    return sum(as_float(value, 0.0) ** 2 for value in acc_g) ** 0.5
 
 
 def collect(

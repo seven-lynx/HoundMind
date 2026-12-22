@@ -10,6 +10,7 @@ no dog attached.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
@@ -96,27 +97,35 @@ def as_float(value: Any, default: float) -> float:
     """Coerce a vendor/JSON value to float, falling back to `default`.
 
     Vendor structs are untyped and config values are user input. Never call bare
-    ``float()`` on either.
+    ``float()`` on either. ``None``, ``""``, booleans, non-numbers and non-finite
+    values (NaN, +/-inf) are all missing, never zero.
     """
-    if value is None or value == "":
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, str) and value == "":
         return default
     try:
         result = float(value)
     except (TypeError, ValueError):
         return default
-    # NaN is "missing", not "almost zero".
-    if result != result:  # noqa: PLR0124 - NaN check without importing math
+    # NaN is "missing", not "almost zero"; an infinity is not a measurement either.
+    if not math.isfinite(result):
         return default
     return result
 
 
 def as_int(value: Any, default: int) -> int:
-    """Coerce a vendor/JSON value to int, falling back to `default`."""
-    if value is None or value == "":
+    """Coerce a vendor/JSON value to int, falling back to `default`.
+
+    A boolean is not a count and an infinite float has no integer value.
+    """
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, str) and value == "":
         return default
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 

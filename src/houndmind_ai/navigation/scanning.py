@@ -6,28 +6,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 from houndmind_ai.kernel.commands import MOTION_ACTIONS, canonical_action
 from houndmind_ai.kernel.scheduler import LatestJobWorker
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 # A sweep is measured in seconds: one head move and one settle per angle, several distance
@@ -47,10 +30,10 @@ def scan_freshness_window_s(floor_s: Any, measured_s: Any) -> float:
     would not move on (#22). `safety/watchdog.py` publishes the result as `scan_stale_after_s`
     so there is one number at runtime, not two calculations that happen to agree.
     """
-    floor = _safe_float(floor_s, 0.0)
+    floor = as_float(floor_s, 0.0)
     if floor <= 0:
         floor = SCAN_STALE_FLOOR_S
-    measured = _safe_float(measured_s, 0.0)
+    measured = as_float(measured_s, 0.0)
     return max(floor, measured * 1.5)
 
 
@@ -119,21 +102,21 @@ class ScanningService:
         """Remember a finished scan, keeping `scan_history_size` entries."""
         self._latest = reading
         self._history.append(reading)
-        max_len = max(1, _safe_int(self._settings.get("scan_history_size", 10), 10))
+        max_len = max(1, as_int(self._settings.get("scan_history_size", 10), 10))
         if len(self._history) > max_len:
             self._history = self._history[-max_len:]
         return reading
 
     def scan_three_way(self) -> ScanReading:
         started = time.time()
-        left_deg = _safe_float(self._settings.get("scan_yaw_max_deg", 60), 60.0)
-        right_deg = _safe_float(self._settings.get("scan_yaw_max_deg", 60), 60.0)
-        settle_s = _safe_float(self._settings.get("scan_settle_s", 0.12), 0.12)
-        samples = _safe_int(self._settings.get("scan_samples", 3), 3)
-        between_reads_s = _safe_float(
+        left_deg = as_float(self._settings.get("scan_yaw_max_deg", 60), 60.0)
+        right_deg = as_float(self._settings.get("scan_yaw_max_deg", 60), 60.0)
+        settle_s = as_float(self._settings.get("scan_settle_s", 0.12), 0.12)
+        samples = as_int(self._settings.get("scan_samples", 3), 3)
+        between_reads_s = as_float(
             self._settings.get("scan_between_reads_s", 0.04), 0.04
         )
-        speed = _safe_int(self._settings.get("head_scan_speed", 70), 70)
+        speed = as_int(self._settings.get("head_scan_speed", 70), 70)
 
         result: dict[str, float] = {}
         valid: dict[str, bool] = {}
@@ -143,11 +126,11 @@ class ScanningService:
             time.sleep(settle_s)
             result["forward"], valid["forward"] = self._read_distance(samples, between_reads_s)
 
-            self._head_move(-_safe_int(right_deg, 0), speed)
+            self._head_move(-as_int(right_deg, 0), speed)
             time.sleep(settle_s)
             result["right"], valid["right"] = self._read_distance(samples, between_reads_s)
 
-            self._head_move(_safe_int(left_deg, 0), speed)
+            self._head_move(as_int(left_deg, 0), speed)
             time.sleep(settle_s)
             result["left"], valid["left"] = self._read_distance(samples, between_reads_s)
         finally:
@@ -164,18 +147,18 @@ class ScanningService:
 
     def sweep_scan(self, angles: list[int]) -> ScanReading:
         started = time.time()
-        settle_s = _safe_float(self._settings.get("scan_settle_s", 0.12), 0.12)
-        samples = _safe_int(self._settings.get("scan_samples", 3), 3)
-        between_reads_s = _safe_float(
+        settle_s = as_float(self._settings.get("scan_settle_s", 0.12), 0.12)
+        samples = as_int(self._settings.get("scan_samples", 3), 3)
+        between_reads_s = as_float(
             self._settings.get("scan_between_reads_s", 0.04), 0.04
         )
-        speed = _safe_int(self._settings.get("head_scan_speed", 70), 70)
+        speed = as_int(self._settings.get("head_scan_speed", 70), 70)
         result: dict[int, float] = {}
         valid: dict[int, bool] = {}
         centered = True
         try:
             for yaw in angles:
-                y = _safe_int(yaw, 0)
+                y = as_int(yaw, 0)
                 self._head_move(y, speed)
                 time.sleep(settle_s)
                 result[y], valid[y] = self._read_distance(samples, between_reads_s)
@@ -192,8 +175,8 @@ class ScanningService:
         )
 
     def build_angles(self) -> list[int]:
-        yaw_max = _safe_int(self._settings.get("scan_yaw_max_deg", 60), 60)
-        step = max(1, _safe_int(self._settings.get("scan_step_deg", 15), 15))
+        yaw_max = as_int(self._settings.get("scan_yaw_max_deg", 60), 60)
+        step = max(1, as_int(self._settings.get("scan_step_deg", 15), 15))
         angles = list(range(-yaw_max, yaw_max + 1, step))
         if not angles or angles[0] != -yaw_max or angles[-1] != yaw_max:
             angles = [-yaw_max, 0, yaw_max]
@@ -320,21 +303,21 @@ class ScanningModule(Module):
     def _interval(self, context) -> float:
         """Seconds between scans, honouring safe mode, the health override and quiet mode."""
         settings = (context.get("settings") or {}).get("navigation", {})
-        interval = _safe_float(settings.get("scan_interval_s", 0.5), 0.5)
-        min_interval = _safe_float(settings.get("scan_interval_min_s", 0.2), 0.2)
-        max_interval = _safe_float(settings.get("scan_interval_max_s", 2.0), 2.0)
+        interval = as_float(settings.get("scan_interval_s", 0.5), 0.5)
+        min_interval = as_float(settings.get("scan_interval_min_s", 0.2), 0.2)
+        max_interval = as_float(settings.get("scan_interval_max_s", 2.0), 2.0)
 
         override = context.get("scan_interval_override_s")
         if override is not None:
-            interval = _safe_float(override, interval)
+            interval = as_float(override, interval)
 
         perf = (context.get("settings") or {}).get("performance", {})
         if perf.get("safe_mode_enabled", False):
-            interval = max(interval, _safe_float(perf.get("safe_mode_scan_interval_s"), interval))
+            interval = max(interval, as_float(perf.get("safe_mode_scan_interval_s"), interval))
 
         if context.get("quiet_mode_active"):
             quiet = (context.get("settings") or {}).get("quiet_mode", {})
-            interval = max(interval, _safe_float(quiet.get("scan_interval_s"), interval))
+            interval = max(interval, as_float(quiet.get("scan_interval_s"), interval))
 
         return min(max(interval, min_interval), max_interval)
 

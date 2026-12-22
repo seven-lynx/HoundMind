@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 from houndmind_ai.kernel.commands import Source
 
 logger = logging.getLogger(__name__)
@@ -26,17 +27,6 @@ def _intent(context, source: Source) -> str | None:
         return None
     command = board.find(source)
     return None if command is None else command.action
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """Coerce a config value, treating None/""/junk/NaN as missing."""
-    try:
-        if value is None or value == "":
-            return default
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    return default if number != number else number
 
 
 class EventLoggerModule(Module):
@@ -141,7 +131,7 @@ class EventLoggerModule(Module):
         rotated generation is deliberate — a second copy is enough to answer "what happened
         just before this", and it bounds the disk cost to twice the limit.
         """
-        max_bytes = int(_safe_float(settings.get("event_log_max_mb"), 5.0) * 1024 * 1024)
+        max_bytes = int(as_float(settings.get("event_log_max_mb"), 5.0) * 1024 * 1024)
         if max_bytes <= 0 or not path.exists():
             return
         try:

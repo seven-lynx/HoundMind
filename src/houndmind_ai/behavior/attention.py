@@ -5,15 +5,7 @@ import time
 from typing import Any
 
 from houndmind_ai.core.module import Module
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
+from houndmind_ai.hal.iface import as_float
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +35,7 @@ class AttentionModule(Module):
             return
 
         now = time.time()
-        cooldown = _safe_float(settings.get("sound_cooldown_s", 0.5), 0.5)
+        cooldown = as_float(settings.get("sound_cooldown_s", 0.5), 0.5)
         if now - self._last_attention_ts < cooldown:
             return
 
@@ -59,14 +51,14 @@ class AttentionModule(Module):
                 return
             scan_reading = context.get("scan_reading")
             scan_ts = (
-                _safe_float(getattr(scan_reading, "timestamp", 0.0), 0.0) if scan_reading else 0.0
+                as_float(getattr(scan_reading, "timestamp", 0.0), 0.0) if scan_reading else 0.0
             )
-            block_s = _safe_float(settings.get("scan_block_s", 0.4), 0.4)
+            block_s = as_float(settings.get("scan_block_s", 0.4), 0.4)
             if now - scan_ts < block_s:
                 return
 
         yaw = _direction_to_yaw(
-            sound_direction, _safe_float(settings.get("head_yaw_max_deg", 60.0), 60.0)
+            sound_direction, as_float(settings.get("head_yaw_max_deg", 60.0), 60.0)
         )
         hal = context.get("hal")
         if hal is None:
@@ -99,7 +91,7 @@ class AttentionModule(Module):
 
 
 def _direction_to_yaw(direction: Any, yaw_max: float) -> float:
-    direction = _safe_float(direction, 0.0) % 360.0
+    direction = as_float(direction, 0.0) % 360.0
     if direction > 180:
         yaw = (direction - 360.0) / 2.0
     else:

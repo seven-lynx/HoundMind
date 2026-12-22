@@ -26,6 +26,7 @@ import time
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 from houndmind_ai.kernel.commands import Source
 from houndmind_ai.mapping.home_map import runtime_point_to_document
 from houndmind_ai.mapping.planner import plan_route
@@ -50,15 +51,6 @@ _DONE = "done"
 _REFUSED = "refused"
 
 
-def _safe_float(value: Any, default: float) -> float:
-    try:
-        if value is None:
-            return default
-        return float(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def _pose(context) -> dict | None:
     """The pose, when there is one to navigate from.
 
@@ -78,16 +70,16 @@ def _pose(context) -> dict | None:
 
 def _bearing_deg(pose: dict, waypoint: dict) -> float:
     """The signed turn to face a waypoint, in [-180, 180): positive is right, the tree's convention."""
-    dx = _safe_float(waypoint.get("x_cm"), 0.0) - _safe_float(pose.get("x"), 0.0)
-    dy = _safe_float(waypoint.get("y_cm"), 0.0) - _safe_float(pose.get("y"), 0.0)
+    dx = as_float(waypoint.get("x_cm"), 0.0) - as_float(pose.get("x"), 0.0)
+    dy = as_float(waypoint.get("y_cm"), 0.0) - as_float(pose.get("y"), 0.0)
     target = math.degrees(math.atan2(dy, dx))
-    return (target - _safe_float(pose.get("yaw_deg"), 0.0) + 180.0) % 360.0 - 180.0
+    return (target - as_float(pose.get("yaw_deg"), 0.0) + 180.0) % 360.0 - 180.0
 
 
 def _distance_cm(pose: dict, waypoint: dict) -> float:
     return math.hypot(
-        _safe_float(waypoint.get("x_cm"), 0.0) - _safe_float(pose.get("x"), 0.0),
-        _safe_float(waypoint.get("y_cm"), 0.0) - _safe_float(pose.get("y"), 0.0),
+        as_float(waypoint.get("x_cm"), 0.0) - as_float(pose.get("x"), 0.0),
+        as_float(waypoint.get("y_cm"), 0.0) - as_float(pose.get("y"), 0.0),
     )
 
 
@@ -150,8 +142,8 @@ class RouteFollowerModule(Module):
         if cells is None:
             mapped = context.get("mapping_state") or {}
             cells = (mapped.get("grid") or {}).get("cells") if isinstance(mapped, dict) else {}
-        start = (_safe_float(pose.get("x"), 0.0), _safe_float(pose.get("y"), 0.0))
-        target = (_safe_float(goal.get("x_cm"), 0.0), _safe_float(goal.get("y_cm"), 0.0))
+        start = (as_float(pose.get("x"), 0.0), as_float(pose.get("y"), 0.0))
+        target = (as_float(goal.get("x_cm"), 0.0), as_float(goal.get("y_cm"), 0.0))
 
         plan = plan_route(cells or {}, start, target, mapping_settings)
         if not plan.ok:
@@ -162,7 +154,7 @@ class RouteFollowerModule(Module):
             self._refuse(context, keep_out[0], keep_out[1])
             return
 
-        tolerance = max(0.0, _safe_float(self._section(context).get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
+        tolerance = max(0.0, as_float(self._section(context).get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
         waypoints = [waypoint.to_dict() for waypoint in plan.waypoints]
         # The planner starts at the cell the dog already occupies, so its first waypoint is usually
         # under its feet. Dropping it keeps `index` meaning "the next thing to walk to" rather than
@@ -250,11 +242,11 @@ class RouteFollowerModule(Module):
     def _publish(self, context, route: dict) -> None:
         """Arrival, a turn, a step forward, or an end — one decision per cycle."""
         settings = self._section(context)
-        tolerance = max(0.0, _safe_float(settings.get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
-        heading_tolerance = _safe_float(
+        tolerance = max(0.0, as_float(settings.get("tolerance_cm"), DEFAULT_TOLERANCE_CM))
+        heading_tolerance = as_float(
             settings.get("heading_tolerance_deg"), DEFAULT_HEADING_TOLERANCE_DEG
         )
-        timeout_s = _safe_float(settings.get("timeout_s"), DEFAULT_TIMEOUT_S)
+        timeout_s = as_float(settings.get("timeout_s"), DEFAULT_TIMEOUT_S)
 
         pose = _pose(context)
         if pose is None:

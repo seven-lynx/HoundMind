@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 
 logger = logging.getLogger(__name__)
 
@@ -13,15 +14,6 @@ DEFAULT_PRIORITY = ("safety", "health", "navigation", "attention", "emotion")
 
 # The idle slot's source; a real source is never an empty string, so it cannot collide with one.
 _IDLE_SOURCE = ""
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
 
 
 def _deadline(request: Mapping[str, Any]) -> float | None:
@@ -33,7 +25,7 @@ def _deadline(request: Mapping[str, Any]) -> float | None:
     raw = request.get("until_ts")
     if raw is None or raw == "":
         return None
-    value = _safe_float(raw, float("nan"))
+    value = as_float(raw, float("nan"))
     if value != value:  # NaN
         return None
     return value
@@ -53,7 +45,7 @@ def _request_bps(
         raw = (settings.get("bps") or {}).get(source)
     if raw is None:
         return None
-    bps = _safe_float(raw, 0.0)
+    bps = as_float(raw, 0.0)
     return bps if bps > 0 else None
 
 
@@ -121,9 +113,9 @@ class LedManagerModule(Module):
         source, request = selected
         mode = str(request.get("mode", "patrol"))
         now = self._clock()
-        # `_safe_float`, not `float`: a live config write could store a non-number here, and a raise
+        # `as_float`, not `float`: a live config write could store a non-number here, and a raise
         # would fail this module on every tick (#123).
-        if (source, mode) == self._last_state and now - self._last_ts < _safe_float(
+        if (source, mode) == self._last_state and now - self._last_ts < as_float(
             settings.get("cooldown_s", 0.5), 0.5
         ):
             return
@@ -207,9 +199,9 @@ class LedManagerModule(Module):
         # (`safety/sensor_health.py:64`) and this manager dropped before P3 L1.
         color = request.get("color", color)
 
-        # `_safe_float` rather than `float`: a live config write could store a non-number in a
+        # `as_float` rather than `float`: a live config write could store a non-number in a
         # numeric key, and a raise here would fail this module on every tick (#123).
-        brightness = _safe_float(settings.get("brightness", 0.7), 0.7)
+        brightness = as_float(settings.get("brightness", 0.7), 0.7)
         params: dict[str, Any] = {
             "style": str(mode_name),
             "color": str(color),

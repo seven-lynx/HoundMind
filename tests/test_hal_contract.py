@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+import re
+from pathlib import Path
 
 import pytest
 
@@ -84,11 +86,36 @@ def test_as_float_treats_nan_and_junk_as_missing(value: object, expected: float)
     assert as_float(value, 1.0) == expected
 
 
+def test_as_float_rejects_bool_and_non_finite() -> None:
+    assert as_float(True, 7.5) == 7.5
+    assert as_float(False, 7.5) == 7.5
+    assert as_float(float("inf"), 7.5) == 7.5
+    assert as_float(float("-inf"), 7.5) == 7.5
+
+
 @pytest.mark.parametrize(
     ("value", "expected"), [(None, 7), ("", 7), ("x", 7), ("4", 4), (4.9, 4)]
 )
 def test_as_int_coerces_with_default(value: object, expected: int) -> None:
     assert as_int(value, 7) == expected
+
+
+def test_as_int_rejects_bool_and_non_finite() -> None:
+    assert as_int(True, 7) == 7
+    assert as_int(False, 7) == 7
+    assert as_int(float("inf"), 7) == 7
+    assert as_int(float("nan"), 7) == 7
+
+
+def test_no_module_defines_its_own_safe_numeric_coercion() -> None:
+    """One helper: a local `_safe_float`/`_safe_int` copy drifts and bypasses NaN handling."""
+    root = Path(__file__).resolve().parents[1] / "src"
+    offenders = [
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if re.search(r"\bdef _safe_(?:float|int)\b", path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
 
 
 def test_audio_is_recorded_not_played() -> None:

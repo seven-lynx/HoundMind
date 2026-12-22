@@ -22,6 +22,7 @@ import time
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 from houndmind_ai.perception.place_views import (
     DEFAULT_VIEWS_DIR,
     PlaceView,
@@ -37,23 +38,6 @@ __all__ = ["DEFAULT_MIN_SCORE", "DEFAULT_VIEWS_DIR", "PlaceRecognitionModule"]
 #: doorways the same room, which is what the two-frame confirmation exists to catch.
 DEFAULT_MIN_SCORE = 0.45
 
-
-def _safe_float(value: Any, default: float) -> float:
-    try:
-        if value is None:
-            return default
-        return float(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(value: Any, default: int) -> int:
-    try:
-        if value is None or isinstance(value, bool):
-            return default
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 class PlaceRecognitionModule(Module):
     """Score the latest camera frame against the stored views, and anchor the pose when it is sure."""
@@ -128,9 +112,9 @@ class PlaceRecognitionModule(Module):
 
     def tick(self, context) -> None:
         settings = self._section(context)
-        interval_s = max(0.0, _safe_float(settings.get("interval_s"), 1.0))
-        min_score = _safe_float(settings.get("min_score"), DEFAULT_MIN_SCORE)
-        confirm = max(1, _safe_int(settings.get("confirm_frames"), 2))
+        interval_s = max(0.0, as_float(settings.get("interval_s"), 1.0))
+        min_score = as_float(settings.get("min_score"), DEFAULT_MIN_SCORE)
+        confirm = max(1, as_int(settings.get("confirm_frames"), 2))
 
         frame = context.get("vision_frame")
         if frame is None:

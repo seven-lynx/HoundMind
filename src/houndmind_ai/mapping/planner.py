@@ -37,6 +37,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float
 from houndmind_ai.mapping.rooms import point_in_polygon, polygon_points
 
 __all__ = ["RoutePlan", "Waypoint", "plan_route"]
@@ -51,15 +52,6 @@ OCCUPIED_HITS = 2.0
 CLEARANCE_CELLS = 2.0
 #: Weight on the clearance penalty in the A* step cost. 0 is a shortest path with no regard for room.
 CLEARANCE_WEIGHT = 2.0
-
-
-def _safe_float(value: Any, default: float) -> float:
-    try:
-        if value is None:
-            return default
-        return float(value)
-    except (TypeError, ValueError):
-        return default
 
 
 def _grid_size(settings: dict) -> tuple[int, int]:
@@ -123,7 +115,7 @@ def _cells_by_index(cells: Any) -> dict[tuple[int, int], float]:
     for key, raw in cells.items():
         try:
             ix_text, iy_text = str(key).split(",", 1)
-            found[(int(ix_text), int(iy_text))] = _safe_float(raw, 0.0)
+            found[(int(ix_text), int(iy_text))] = as_float(raw, 0.0)
         except (ValueError, TypeError):
             continue
     return found
@@ -188,7 +180,7 @@ def _segment(value: Any) -> tuple[tuple[float, float], tuple[float, float]] | No
     for end in (value[0], value[1]):
         if not isinstance(end, Sequence) or isinstance(end, (str, bytes)) or len(end) < 2:
             return None
-        ends.append((_safe_float(end[0], math.nan), _safe_float(end[1], math.nan)))
+        ends.append((as_float(end[0], math.nan), as_float(end[1], math.nan)))
     for forward, left in ends:
         if not (math.isfinite(forward) and math.isfinite(left)):
             return None
@@ -322,14 +314,14 @@ def plan_route(
     prevent. The goal is still held, so the exemption cannot be used to wander further out.
     """
     settings = settings or {}
-    cell = _safe_float(settings.get("cell_size_cm"), CELL_CM)
+    cell = as_float(settings.get("cell_size_cm"), CELL_CM)
     if cell <= 0.0:
         cell = CELL_CM
     half_x, half_y = _grid_size(settings)
     half_x, half_y = half_x // 2, half_y // 2
-    threshold = _safe_float(settings.get("occupied_hits"), OCCUPIED_HITS)
-    clearance_cells = _safe_float(settings.get("clearance_cells"), CLEARANCE_CELLS)
-    weight = _safe_float(settings.get("clearance_weight"), CLEARANCE_WEIGHT)
+    threshold = as_float(settings.get("occupied_hits"), OCCUPIED_HITS)
+    clearance_cells = as_float(settings.get("clearance_cells"), CLEARANCE_CELLS)
+    weight = as_float(settings.get("clearance_weight"), CLEARANCE_WEIGHT)
 
     grid = _cells_by_index(cells)
     occupied = {index for index, hits in grid.items() if hits >= threshold}

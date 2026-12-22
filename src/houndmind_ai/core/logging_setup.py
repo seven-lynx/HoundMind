@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float
+
 # The only context keys that reach a log record.
 #
 # This was previously every key in the runtime context, which meant each record carried the
@@ -14,19 +16,6 @@ from typing import Any
 # `json.dumps` over each one. On a Pi that is the loop's entire budget spent in the log path,
 # and it wrote the hardware object into the log file (H-04).
 CONTEXT_FIELDS: tuple[str, ...] = ("device_id", "trace_id", "runtime_tick", "tick_ts")
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """Coerce a config value, treating None/""/junk/NaN as missing."""
-    try:
-        if value is None or value == "":
-            return default
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    if number != number:  # NaN
-        return default
-    return number
 
 
 class JsonFormatter(logging.Formatter):
@@ -126,7 +115,7 @@ def setup_logging(config: dict[str, Any] | None = None) -> ContextFilter:
     level_name = str(cfg.get("log_level") or cfg.get("level") or "INFO").upper()
     console_level_name = str(cfg.get("console_level") or level_name).upper()
     backup_count = int(cfg.get("log_file_backups") or cfg.get("backup_count") or 7)
-    max_bytes = int(_safe_float(cfg.get("log_file_max_mb"), 10.0) * 1024 * 1024)
+    max_bytes = int(as_float(cfg.get("log_file_max_mb"), 10.0) * 1024 * 1024)
     enable_file = bool(cfg.get("enable_file", True))
     enable_console = bool(cfg.get("enable_console", True))
 

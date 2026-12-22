@@ -356,8 +356,8 @@ _SERVO_SPEED = IntSpec(minimum=0, maximum=255)
 _NAMES = ListOf(StrSpec())
 _NULLABLE_STR = StrSpec(allow_none=True)
 
-# `hal/sensors.py` — SensorService reads one key per knob, each through `_safe_float`/
-# `_safe_int`, so ints are accepted where a float is wanted and normalised here.
+# `hal/sensors.py` — SensorService reads one key per knob, each through `as_float`/
+# `as_int`, so ints are accepted where a float is wanted and normalised here.
 _SENSORS = Section(
     fields={
         "poll_hz": _POSITIVE,

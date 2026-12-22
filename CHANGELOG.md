@@ -630,6 +630,13 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **One numeric coercion helper instead of 38 local copies** - `hal/iface.as_float`/`as_int` is
+  now the only `_safe_float`/`_safe_int` implementation in `src/`: the 38 definitions across 24
+  `houndmind_ai` modules and two `src/tools/` CLIs are gone, so every config, vendor and JSON
+  read treats `None`, `""`, booleans and non-finite values as missing (#402). The shared helper
+  rejects `True`/`False` and +/-inf as well as NaN, matching the stricter copies it replaces,
+  and `as_int` catches `OverflowError`. `tests/test_hal_contract.py` pins those cases and fails
+  if a module defines another local copy.
 - **The service now has an OS watchdog and a progress-gated heartbeat** - the systemd unit was
   `Type=simple` with no `WatchdogSec`, so a wedged Python loop or dead host was not covered by an
   independent reset, and Bookworm leaves the Pi watchdog off by default. The unit is now

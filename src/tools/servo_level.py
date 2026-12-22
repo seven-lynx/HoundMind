@@ -29,7 +29,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from houndmind_ai.hal.iface import LEG_SERVO_NAMES, SERVO_OFFSET_LIMIT_DEG
+from houndmind_ai.hal.iface import LEG_SERVO_NAMES, SERVO_OFFSET_LIMIT_DEG, as_float
 
 #: Probe step. Large enough to clear IMU noise, small enough that a wrong sign cannot hurt the dog.
 PROBE_DEG = 2.0
@@ -43,15 +43,6 @@ TARGET_DEG = 1.0
 MAX_TRIM_DEG = SERVO_OFFSET_LIMIT_DEG
 #: How far |acc| may sit from 1 g before the IMU is judged uncalibrated.
 ACC_TOLERANCE_G = 0.15
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
 
 
 def clamp_deg(value: float, limit: float = MAX_TRIM_DEG) -> float:
@@ -73,8 +64,8 @@ def read_tilt(
             roll = getattr(snapshot, "roll_deg", None)
             pitch = getattr(snapshot, "pitch_deg", None)
             if roll is not None and pitch is not None:
-                rolls.append(_safe_float(roll, 0.0))
-                pitches.append(_safe_float(pitch, 0.0))
+                rolls.append(as_float(roll, 0.0))
+                pitches.append(as_float(pitch, 0.0))
         sleep(between_s)
     if not rolls:
         return None
@@ -112,7 +103,7 @@ def next_offsets(
 ) -> dict[str, float]:
     """The current trim shifted by `trim`, clamped to the vendor's own limit."""
     return {
-        name: clamp_deg(_safe_float(current.get(name), 0.0) + delta, limit)
+        name: clamp_deg(as_float(current.get(name), 0.0) + delta, limit)
         for name, delta in zip(names, trim, strict=True)
     }
 

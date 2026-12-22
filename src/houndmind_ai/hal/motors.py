@@ -23,28 +23,10 @@ from collections.abc import Callable
 from typing import Any
 
 from houndmind_ai.core.module import Module
-from houndmind_ai.hal.iface import DogHAL
+from houndmind_ai.hal.iface import DogHAL, as_float, as_int
 from houndmind_ai.kernel.scheduler import LatestJobWorker
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 def _canonical(action: str) -> str:
@@ -186,10 +168,10 @@ class MotorModule(Module):
 
         # Configurable cooldown keeps actions from spamming the action queue.
         settings = (context.get("settings") or {}).get("motors", {})
-        min_interval = _safe_float(settings.get("min_action_interval_s", 0.2), 0.2)
+        min_interval = as_float(settings.get("min_action_interval_s", 0.2), 0.2)
         quiet = (context.get("settings") or {}).get("quiet_mode", {})
         if context.get("quiet_mode_active"):
-            quiet_interval = _safe_float(
+            quiet_interval = as_float(
                 quiet.get("motor_min_action_interval_s", min_interval), min_interval
             )
             min_interval = max(min_interval, quiet_interval)
@@ -297,7 +279,7 @@ class MotorModule(Module):
             self._cue_key = None
             return
         name = name.strip()
-        volume = max(0, min(100, _safe_int(cue.get("volume"), 70)))
+        volume = max(0, min(100, as_int(cue.get("volume"), 70)))
         key = (name, volume, action, _params_key(params))
         if key == self._cue_key:
             return
@@ -368,7 +350,7 @@ class MotorModule(Module):
         if not isinstance(followup, dict):
             return None
         settings = context.get("settings") or {}
-        max_age = _safe_float((settings.get("movement") or {}).get("followup_ttl_s", 1.0), 1.0)
+        max_age = as_float((settings.get("movement") or {}).get("followup_ttl_s", 1.0), 1.0)
         issued = followup.get("timestamp")
         if max_age > 0 and isinstance(issued, (int, float)):
             age = time.time() - float(issued)
@@ -400,7 +382,7 @@ class MotorModule(Module):
         if hal is None:
             return
         if followup.get("type") == "retreat_turn":
-            backup_steps = _safe_int(followup.get("backup_steps", 2), 2)
+            backup_steps = as_int(followup.get("backup_steps", 2), 2)
             direction = str(followup.get("direction", "auto"))
             if direction == "auto":
                 direction = "left"
@@ -418,7 +400,7 @@ class MotorModule(Module):
         if self._turn_by_angle(context, {"direction": direction, "steps": steps}):
             return
         turn = "turn_left" if direction == "left" else "turn_right"
-        for _ in range(max(1, _safe_int(steps, 1))):
+        for _ in range(max(1, as_int(steps, 1))):
             self.hal.action(turn, {})
 
     def _turn_by_angle(self, context, payload: dict) -> bool:
@@ -429,42 +411,42 @@ class MotorModule(Module):
 
         direction = str(payload.get("direction", "left"))
         degrees = payload.get("degrees")
-        steps = _safe_int(payload.get("steps", 1), 1)
+        steps = as_int(payload.get("steps", 1), 1)
 
         settings = context.get("settings") or {}
         movement = settings.get("movement", {})
         orientation = settings.get("orientation", {})
         perf = settings.get("performance", {})
         safe_mode = bool(perf.get("safe_mode_enabled", False))
-        degrees_per_step = _safe_float(movement.get("turn_degrees_per_step", 15.0), 15.0)
+        degrees_per_step = as_float(movement.get("turn_degrees_per_step", 15.0), 15.0)
         if degrees is None:
             degrees = degrees_per_step * steps
-        degrees = _safe_float(degrees, degrees_per_step * steps)
+        degrees = as_float(degrees, degrees_per_step * steps)
         if direction == "right":
             degrees = -degrees
 
-        tolerance = _safe_float(orientation.get("turn_tolerance_deg", 5.0), 5.0)
-        timeout_s = _safe_float(orientation.get("turn_timeout_s", 3.0), 3.0)
-        speed = _safe_int(movement.get("speed_turn_normal", 200), 200)
+        tolerance = as_float(orientation.get("turn_tolerance_deg", 5.0), 5.0)
+        timeout_s = as_float(orientation.get("turn_timeout_s", 3.0), 3.0)
+        speed = as_int(movement.get("speed_turn_normal", 200), 200)
         if safe_mode:
-            speed = _safe_int(perf.get("safe_mode_turn_speed", speed), speed)
+            speed = as_int(perf.get("safe_mode_turn_speed", speed), speed)
         hint = context.get("energy_speed_hint")
         if hint == "fast":
-            speed = _safe_int(movement.get("speed_turn_fast", speed), speed)
+            speed = as_int(movement.get("speed_turn_fast", speed), speed)
         elif hint == "slow":
-            speed = _safe_int(movement.get("speed_turn_slow", speed), speed)
+            speed = as_int(movement.get("speed_turn_slow", speed), speed)
 
         def ang_diff(a: float, b: float) -> float:
             return (a - b + 180.0) % 360.0 - 180.0
 
-        start = _safe_float(heading, 0.0)
+        start = as_float(heading, 0.0)
         target = (start + degrees) % 360.0
         end_time = time.time() + timeout_s
 
         self._apply_head_follow(direction, context)
 
         while time.time() < end_time:
-            current = _safe_float(context.get("current_heading"), start)
+            current = as_float(context.get("current_heading"), start)
             remaining = ang_diff(target, current)
             if abs(remaining) <= tolerance:
                 self._apply_head_center(context)
@@ -531,15 +513,15 @@ class MotorModule(Module):
     ) -> tuple[bool, float, int, float, bool, float, bool, float]:
         settings = (context.get("settings") or {}).get("motors", {})
         enabled = bool(settings.get("head_turn_follow_enabled", True))
-        degrees = _safe_float(settings.get("head_turn_follow_deg", 0.0), 0.0)
-        speed = _safe_int(settings.get("head_turn_follow_speed", 70), 70)
-        hold_s = _safe_float(settings.get("head_turn_follow_hold_s", 0.4), 0.4)
+        degrees = as_float(settings.get("head_turn_follow_deg", 0.0), 0.0)
+        speed = as_int(settings.get("head_turn_follow_speed", 70), 70)
+        hold_s = as_float(settings.get("head_turn_follow_hold_s", 0.4), 0.4)
         respect_scanning = bool(settings.get("head_turn_follow_respect_scanning", True))
-        scan_block_s = _safe_float(settings.get("head_turn_follow_scan_block_s", 0.4), 0.4)
+        scan_block_s = as_float(settings.get("head_turn_follow_scan_block_s", 0.4), 0.4)
         respect_attention = bool(
             settings.get("head_turn_follow_respect_attention", True)
         )
-        attention_block_s = _safe_float(
+        attention_block_s = as_float(
             settings.get("head_turn_follow_attention_block_s", 0.6), 0.6
         )
         return (
@@ -575,7 +557,7 @@ class MotorModule(Module):
         blocked = False
         if scan_block_s > 0:
             scan_reading = context.get("scan_reading")
-            scan_ts = _safe_float(
+            scan_ts = as_float(
                 getattr(scan_reading, "timestamp", 0.0) if scan_reading else 0.0, 0.0
             )
             blocked = blocked or (time.time() - scan_ts) < max(0.0, scan_block_s)
@@ -583,7 +565,7 @@ class MotorModule(Module):
             attention_ts = context.get("attention_active_ts")
             try:
                 attention_ts = (
-                    _safe_float(attention_ts, 0.0) if attention_ts is not None else 0.0
+                    as_float(attention_ts, 0.0) if attention_ts is not None else 0.0
                 )
             except Exception:  # noqa: BLE001
                 attention_ts = 0.0
