@@ -52,6 +52,11 @@ class BehaviorModule(Module):
         self._last_micro_ts = 0.0
         self._last_autonomy_ts = 0.0
         self._autonomy_mode: str | None = None
+        # Explore envelope (AU4): the previous explore tick's clock and odometer reading. The
+        # visible accumulator is the `explore_envelope` context key; only the deltas' baseline is
+        # private, because a total without its predecessor cannot say how far this tick went.
+        self._explore_last_ts: float | None = None
+        self._explore_last_travelled_cm: float | None = None
         # Idle variety: when the bucket was last drawn from, and what it returned. Held separately
         # from `last_action` so entering `idle` from another state shows an idle action rather than
         # repeating whatever the previous state published.
@@ -78,6 +83,7 @@ class BehaviorModule(Module):
 
     def tick(self, context) -> None:
         now = time.time()
+        self._clear_explore_envelope_on_stop(context)
         # Perception is fused upstream; behavior maps it to actions.
         perception = context.get("perception") or {}
         # Branch on the validity flag before the value: a pad or microphone that did not answer
@@ -360,12 +366,21 @@ class BehaviorModule(Module):
                         else patrol_action
                     )
                 elif mode == "explore":
-                    desired_state = BehaviorState.EXPLORE
-                    desired_action = (
-                        self.library.pick_explore_action()
-                        if self.library
-                        else explore_action
-                    )
+                    if self._explore_envelope_reached(settings, context, now):
+                        self._publish_autonomy(context, "rest", None)
+                        desired_state = BehaviorState.REST
+                        desired_action = (
+                            self.library.pick_rest_action()
+                            if self.library
+                            else "lie"
+                        )
+                    else:
+                        desired_state = BehaviorState.EXPLORE
+                        desired_action = (
+                            self.library.pick_explore_action()
+                            if self.library
+                            else explore_action
+                        )
                 elif mode == "interact":
                     desired_state = BehaviorState.INTERACT
                     desired_action = (
@@ -815,6 +830,10 @@ class BehaviorModule(Module):
 
     def _select_autonomy_mode(self, settings, context) -> str:
         now = time.time()
+        # A latched explore envelope is the mode's own stop: no draw is spent while it holds, and
+        # the next fresh choice can only be made once an explicit stop clears the latch (AU4).
+        if self._explore_envelope_latched(context):
+            return self._publish_autonomy(context, "rest", None)
         interval = float(settings.get("autonomy_interval_s", 8.0))
         energy = context.get("energy_level")
         try:
@@ -875,6 +894,114 @@ class BehaviorModule(Module):
         # with, not the weight that put it there, so a fallback carries no weight at all.
         return self._publish_autonomy(context, mode, weights.get(mode) if choice else None)
 
+    def _clear_explore_envelope_on_stop(self, context) -> None:
+        """An explicit `stop` is the way out of a latched explore envelope (AU4).
+
+        The gateway publishes an issued `stop` as `motion_command` on the tick it accepts it, and
+        this module ticks after the gateway, so the clear lands on the same tick. A runtime-mode
+        change deliberately does not clear it: a bound a client flip resets is not a bound.
+        """
+        command = context.get("motion_command")
+        if not isinstance(command, dict):
+            return
+        action = command.get("canonical_action") or command.get("action")
+        if action != "stop":
+            return
+        context.set(
+            "explore_envelope",
+            {
+                "travelled_cm": 0.0,
+                "elapsed_s": 0.0,
+                "max_distance_cm": 0.0,
+                "max_time_s": 0.0,
+                "latched": False,
+                "bound": None,
+            },
+        )
+        self._explore_last_ts = None
+        self._explore_last_travelled_cm = None
+
+    @staticmethod
+    def _explore_envelope_latched(context) -> bool:
+        envelope = context.get("explore_envelope")
+        return isinstance(envelope, dict) and bool(envelope.get("latched"))
+
+    def _explore_envelope_reached(self, settings, context, now: float) -> bool:
+        """Advance the explore envelope and say whether it stops this mode (AU4).
+
+        The envelope lives in the context key `explore_envelope` so `/state` can answer "how
+        far did it get". Distance is the delta in `odometry.travelled_cm` between consecutive
+        explore ticks - a missing reading is a missing baseline, never zero - and elapsed time
+        counts only consecutive ticks whose previous state was `explore`, so a rest-heavy run does
+        not burn its budget standing still. A reached bound latches and names itself; 0 disables
+        that bound.
+        """
+        raw = context.get("explore_envelope")
+        source = raw if isinstance(raw, dict) else {}
+        travelled_cm = _number(source.get("travelled_cm")) or 0.0
+        elapsed_s = _number(source.get("elapsed_s")) or 0.0
+        latched = bool(source.get("latched", False))
+        bound = source.get("bound") if source.get("bound") in ("distance", "time") else None
+        max_distance_cm = _explore_limit(settings, "max_distance_cm")
+        max_time_s = _explore_limit(settings, "max_time_s")
+        if latched:
+            context.set(
+                "explore_envelope",
+                {
+                    "travelled_cm": travelled_cm,
+                    "elapsed_s": elapsed_s,
+                    "max_distance_cm": max_distance_cm,
+                    "max_time_s": max_time_s,
+                    "latched": True,
+                    "bound": bound,
+                },
+            )
+            return True
+
+        odometry = context.get("odometry")
+        travelled = _number(odometry.get("travelled_cm")) if isinstance(odometry, dict) else None
+        if self.state == BehaviorState.EXPLORE:
+            if self._explore_last_ts is not None:
+                elapsed_s += max(0.0, now - self._explore_last_ts)
+            if (
+                travelled is not None
+                and self._explore_last_travelled_cm is not None
+                and travelled > self._explore_last_travelled_cm
+            ):
+                travelled_cm += travelled - self._explore_last_travelled_cm
+        self._explore_last_travelled_cm = travelled
+        self._explore_last_ts = now
+
+        reached = None
+        if max_distance_cm > 0 and travelled_cm >= max_distance_cm:
+            reached = "distance"
+        elif max_time_s > 0 and elapsed_s >= max_time_s:
+            reached = "time"
+        if reached is not None:
+            latched = True
+            bound = reached
+            logger.info(
+                "Explore bound reached (%s): travelled %.1f cm in %.1f s "
+                "(max_distance_cm=%g, max_time_s=%g)",
+                reached,
+                travelled_cm,
+                elapsed_s,
+                max_distance_cm,
+                max_time_s,
+            )
+        context.set(
+            "explore_envelope",
+            {
+                "travelled_cm": travelled_cm,
+                "elapsed_s": elapsed_s,
+                "max_distance_cm": max_distance_cm,
+                "max_time_s": max_time_s,
+                "latched": latched,
+                "bound": bound,
+            },
+        )
+        return reached is not None
+
     def _publish_autonomy(self, context, mode: str, weight: float | None) -> str:
         """Name the autonomy choice where the decision record can carry it (#270).
 
@@ -887,3 +1014,20 @@ class BehaviorModule(Module):
         self._autonomy_mode = mode
         context.set("autonomy_choice", {"mode": mode, "weight": weight})
         return mode
+
+
+def _number(value) -> float | None:
+    """A real number reading, or None. A bool is not a measurement and NaN is not a distance."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return None if number != number else number
+
+
+def _explore_limit(settings: dict, key: str) -> float:
+    """A positive explore bound in seconds or cm, or 0.0 (unbounded) for anything else."""
+    section = settings.get("explore")
+    if not isinstance(section, dict):
+        return 0.0
+    value = _number(section.get(key))
+    return value if value is not None and value > 0 else 0.0

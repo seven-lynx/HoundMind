@@ -267,6 +267,22 @@ def test_a_cue_volume_is_a_percentage() -> None:
     assert paths(problems) == ["config.settings.behavior.cue_volume"]
 
 
+def test_the_explore_envelope_bounds_are_non_negative() -> None:
+    clean = {"settings": {"behavior": {"explore": {"max_distance_cm": 50, "max_time_s": 0}}}}
+    assert validate_config_tree(clean) == []
+    for key in ("max_distance_cm", "max_time_s"):
+        problems = validate_config_tree({"settings": {"behavior": {"explore": {key: -1}}}})
+        assert paths(problems) == [f"config.settings.behavior.explore.{key}"]
+
+
+def test_an_unknown_explore_envelope_key_is_refused() -> None:
+    problems = validate_config_tree(
+        {"settings": {"behavior": {"explore": {"max_distance": 5}}}}
+    )
+    assert paths(problems) == ["config.settings.behavior.explore.max_distance"]
+    assert problems[0].hint == "max_distance_cm"
+
+
 # ----------------------------------------------------- audited settings sections
 #
 # One row per covered section: a value of the wrong type must be rejected at load. The point
@@ -310,6 +326,7 @@ BAD_SETTINGS_VALUES: list[tuple[str, str, object]] = [
     ("led", "brightness", 1.4),
     ("behavior", "behavior_selection_mode", "random"),
     ("behavior", "energy_bias_start", 1.5),
+    ("behavior", "explore", [1]),
     ("vision_pi4", "backend", "webcam"),
     ("voice_assistant", "stt", []),
     ("assistant", "backend", "magic"),
