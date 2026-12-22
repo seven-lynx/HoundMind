@@ -23,11 +23,11 @@ import pytest
 from houndmind_ai.behavior.fsm import BehaviorModule
 from houndmind_ai.behavior.registry import BehaviorRegistry
 from houndmind_ai.core.config import load_config
+from houndmind_ai.hal.iface import as_float
 from houndmind_ai.hal.sensors import SensorReading
 from houndmind_ai.perception.fusion import (
     DEFAULT_OCCUPANCY_MIN_FRAMES,
     PerceptionModule,
-    _safe_float,
 )
 
 
@@ -174,9 +174,9 @@ def test_the_fused_keys_survive_the_merge() -> None:
 
 def test_a_nan_is_a_missing_number() -> None:
     """A NaN is not a reading (`10-python.md`: `None`, `""` and NaN are all missing)."""
-    assert _safe_float(float("nan"), 20.0) == 20.0
-    assert _safe_float("nonsense", 20.0) == 20.0
-    assert _safe_float(12.5, 20.0) == 12.5
+    assert as_float(float("nan"), 20.0) == 20.0
+    assert as_float("nonsense", 20.0) == 20.0
+    assert as_float(12.5, 20.0) == 12.5
 
 
 # ------------------------------------------------------------------- the bias
