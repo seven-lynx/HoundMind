@@ -37,6 +37,9 @@ LOCAL_ONLY = re.compile(r"`(?:\.clinerules|\.houndmind-local|\.github/skills)/")
 SETTING = re.compile(r"`settings\.([a-z0-9_]+)\.([a-z0-9_.]+)`")
 REMOVED_WORDS = ("removed", "gone", "deleted", "no longer")
 TOOL_SECTION = re.compile(r"^## \d+\. `([a-z0-9_]+)`\s*$", re.MULTILINE)
+TITLE = re.compile(r"^#{1,6}\s+(.*)$")
+EMOJI_RANGES = ((0x1F000, 0x1FAFF), (0x2600, 0x27BF))
+EMOJI_JOINERS = {"\u200d", "\ufe0f"}
 
 
 def pages() -> list[Path]:
@@ -267,4 +270,29 @@ def test_every_tool_has_a_section_in_the_tools_page() -> None:
     assert missing == [], f"src/tools/ entries with no section in docs/TOOLS.md: {missing}"
     unlisted = [name for name in sections if f"[`{name}`]" not in text]
     assert unlisted == [], f"a section with no row in the Contents list: {unlisted}"
+
+
+def _title_has_emoji(title: str) -> bool:
+    for char in title:
+        code = ord(char)
+        if char in EMOJI_JOINERS or any(low <= code <= high for low, high in EMOJI_RANGES):
+            return True
+    return False
+
+
+def test_no_docs_heading_carries_emoji() -> None:
+    """An emoji in a heading is a slug, a grep and a screen-reader label read differently (#457)."""
+    problems: list[str] = []
+    for page in pages():
+        inside = False
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            if FENCE.match(line):
+                inside = not inside
+                continue
+            if inside:
+                continue
+            match = TITLE.match(line)
+            if match and _title_has_emoji(match.group(1)):
+                problems.append(f"{label(page)}:{number}")
+    assert problems == [], f"docs heading with an emoji: {problems}"
 
