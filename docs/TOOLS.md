@@ -210,6 +210,10 @@ python -m tools.list_audio_devices
 If the list is empty, the I2S overlay is missing: run `sudo bash i2samp.sh` from the `pidog`
 directory (`docs/INSTALL.md` [§3](INSTALL.md#3-install-sunfounder-pidog-libraries-into-the-same-python-environment)), or let the installer do it with `--run-i2samp`.
 
+The playback side and the closed-loop measurement are `audio_check --list` / `--verify`
+([§15](#15-audio_check)); whether every phrase in the voice map reaches an action is
+`validate_phrases` ([§23](#23-validate_phrases)).
+
 ## 8. `collect_support_bundle`
 
 ```bash
