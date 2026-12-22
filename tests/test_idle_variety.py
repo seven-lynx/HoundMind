@@ -79,7 +79,7 @@ def test_idle_shows_an_idle_action_after_another_state(monkeypatch):
     mod, ctx, board, clock = _module(
         monkeypatch, idle_variety_interval_s=30.0, random_idle_chance=1.0
     )
-    ctx.set("perception", {"touch": "P"})
+    ctx.set("perception", {"touch": "P", "touch_valid": True})
     mod.tick(ctx)
     assert _published(board) in {"bark", "shake_head"}
 

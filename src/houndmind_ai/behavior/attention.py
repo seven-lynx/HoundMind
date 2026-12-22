@@ -34,7 +34,8 @@ class AttentionModule(Module):
             return
 
         perception = context.get("perception") or {}
-        if not perception.get("sound"):
+        # An unproven sound reading is not a cue: branch on the flag before the value.
+        if not perception.get("sound") or not perception.get("sound_valid", False):
             return
 
         # Respect habituation: if sound events are habituated, skip attention

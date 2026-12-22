@@ -80,9 +80,23 @@ class BehaviorModule(Module):
         now = time.time()
         # Perception is fused upstream; behavior maps it to actions.
         perception = context.get("perception") or {}
-        obstacle = perception.get("obstacle", False)
-        touch = perception.get("touch", "N")
-        sound = perception.get("sound", False)
+        # Branch on the validity flag before the value: a pad or microphone that did not answer
+        # is not a stimulus, and an unproven obstacle is not an obstacle reaction to spend.
+        obstacle = (
+            perception.get("obstacle", False)
+            if perception.get("obstacle_valid", False)
+            else False
+        )
+        touch = (
+            perception.get("touch", "N")
+            if perception.get("touch_valid", False)
+            else "N"
+        )
+        sound = (
+            perception.get("sound", False)
+            if perception.get("sound_valid", False)
+            else False
+        )
 
         # Habituation: suppress repeated stimuli if enabled and threshold reached.
         # Settings: habituation_enabled (bool), habituation_threshold (int),
@@ -186,7 +200,7 @@ class BehaviorModule(Module):
                 energy = min(energy_max, energy + boost_sound)
             # An obstacle is a startle, not a stimulus with a habit: the module that used to add this
             # boost kept it separate from habituation, and moving it here must not change that.
-            if perception.get("obstacle"):
+            if obstacle:
                 energy = min(energy_max, energy + boost_obstacle)
 
             # Apply decay and clamp

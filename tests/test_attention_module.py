@@ -18,7 +18,7 @@ def test_attention_turns_head_on_sound():
     hal = FakeDogHAL()
     ctx.set("hal", hal)
     ctx.set("settings", {"attention": {"enabled": True, "respect_scanning": False}})
-    ctx.set("perception", {"sound": True, "sound_direction": 90})
+    ctx.set("perception", {"sound": True, "sound_valid": True, "sound_direction": 90})
 
     module = AttentionModule("attention")
     module.tick(ctx)

@@ -33,7 +33,7 @@ def test_habituation_multiple_stimuli_and_thresholds(monkeypatch):
     module = HabituationModule("habituation")
 
     # Sound events: two quick events -> habituated
-    ctx.set("perception", {"sound": True, "touch": False})
+    ctx.set("perception", {"sound": True, "sound_valid": True, "touch": False, "touch_valid": True})
     module.tick(ctx)
     assert not ctx.get("habituation:sound:habituated")
     t["now"] += 0.3
@@ -41,7 +41,7 @@ def test_habituation_multiple_stimuli_and_thresholds(monkeypatch):
     assert ctx.get("habituation:sound:habituated") is True
 
     # Touch events should be independent and not yet habituated
-    ctx.set("perception", {"sound": False, "touch": True})
+    ctx.set("perception", {"sound": False, "sound_valid": True, "touch": True, "touch_valid": True})
     t["now"] += 0.1
     module.tick(ctx)
     assert not ctx.get("habituation:touch:habituated")
@@ -60,7 +60,7 @@ def test_habituation_multiple_stimuli_and_thresholds(monkeypatch):
 
     # Advance beyond recovery and ensure flags clear
     t["now"] += 3.0
-    ctx.set("perception", {"sound": False, "touch": False})
+    ctx.set("perception", {"sound": False, "sound_valid": True, "touch": False, "touch_valid": True})
     module.tick(ctx)
     assert ctx.get("habituation:sound:habituated") in (False, None)
     assert ctx.get("habituation:touch:habituated") in (False, None)

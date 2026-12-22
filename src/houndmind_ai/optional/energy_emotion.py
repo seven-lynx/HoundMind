@@ -55,7 +55,12 @@ class EnergyEmotionModule(Module):
 
         # Emotion state selection.
         perception = context.get("perception") or {}
-        if perception.get("obstacle") or perception.get("sound"):
+        # Alert only on a stimulus the sensor proved; an unproven reading is not a reason to alarm.
+        if (
+            perception.get("obstacle") and perception.get("obstacle_valid", False)
+        ) or (
+            perception.get("sound") and perception.get("sound_valid", False)
+        ):
             emotion_state = "alert"
         elif energy <= 0.3:
             emotion_state = "tired"

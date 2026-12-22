@@ -259,19 +259,21 @@ companion flag before it reads the value; a missing reading is not a zero, and i
 
 | Key | Type today | Meaning | Companion flag | What a falsy flag licenses |
 |---|---|---|---|---|
-| `obstacle` | `bool` | `True` when the reading carried a positive range under `settings.perception.obstacle_cm` (20 cm shipped), validated or not; `False` when it carried no range at all | `obstacle_valid` — **published**; `True` only when that range was also flagged valid | *Nothing yet.* `False` beside an invalid flag is a sonar that did not answer: unproven, not permission to keep driving (`navigation/obstacle_avoidance.py:78`) |
+| `obstacle` | `bool` | `True` when the reading carried a positive range under `settings.perception.obstacle_cm` (20 cm shipped), validated or not; `False` when it carried no range at all | `obstacle_valid` — **published**; `True` only when that range was also flagged valid | the navigator holds `safe_action` (shipped `stand`) instead of commanding forward (`navigation/obstacle_avoidance.py:80`), and `behavior/fsm.py:87` spends no avoiding reaction or energy boost; unproven, not permission to keep driving |
 | `distance` | `float \| None` | whatever range the HAL put in the reading; `None` when it had nothing | `distance_valid` — **published** | render "—", never a number — the one client rule [CONTROL_API.md §4](CONTROL_API.md#4-state-snapshot) forbids softening |
-| `touch` | `str` | `"N"` when no pad is pressed, else the pad's name | `touch_valid` — **published** | no interaction is spent on a pad that did not answer |
-| `sound` | `bool` | the reading's `sound_detected` — a clap was heard | `sound_valid` — **published** | no attention cue (`behavior/attention.py:37`), and "quiet" is not claimed either |
+| `touch` | `str` | `"N"` when no pad is pressed, else the pad's name | `touch_valid` — **published** | no interaction or energy boost is spent on a pad that did not answer (`behavior/fsm.py:92`), and habituation skips it (`behavior/habituation.py:39`) |
+| `sound` | `bool` | the reading's `sound_detected` — a clap was heard | `sound_valid` — **published** | no attention cue (`behavior/attention.py:38`), reaction, alert emotion or energy boost (`behavior/fsm.py:97`, `optional/energy_emotion.py:60`), and "quiet" is not claimed either |
 | `sound_direction` | `int \| None` | bearing of the last clap; `None` when the vendor gave none | none — `None` is the flag | the head stays where it is; never default it to `0` (`behavior/attention.py:50`) |
 | `occupancy` | `bool \| None` | somebody in front of the dog, with `min_frames` / `release_frames` hysteresis | `occupancy_valid` — **published** | `null` with `false` means unknown (no detector, no frame, stale frame), never "nobody there" ([FEATURES_GUIDE.md §3](FEATURES_GUIDE.md#3-perception)) |
 | `occupancy_frames` | `int` | consecutive frames behind the current claim | rides with `occupancy_valid` | not a confidence — one frame is not "almost someone" |
 
 Every one of those flags is published by `perception/fusion.py::_update_from_reading` beside its
-value, `occupancy_valid` with them, so nothing in the snapshot is a bare value. What has *not*
-moved is the consumers: `behavior/fsm.py:83-85` and `navigation/obstacle_avoidance.py:78-84` still
-read the value with a default, which is how "the sensor did not answer" became "nothing is there",
-and teaching them the flag is #270's next slice. The snapshot is rewritten every tick from whatever
+value, `occupancy_valid` with them, so nothing in the snapshot is a bare value. Every consumer
+branches on the flag before the value: `navigation/obstacle_avoidance.py` holds `safe_action` on an
+unproven obstacle and retreats only on a valid distance, `behavior/fsm.py` gates its obstacle,
+touch and sound reactions and the energy boosts, `behavior/attention.py` requires `sound_valid`,
+`behavior/habituation.py` counts only valid stimuli and `optional/energy_emotion.py` raises `alert`
+only on a valid obstacle or sound. The snapshot is rewritten every tick from whatever
 `sensor_reading` holds, so a reading the sensor loop stopped refreshing stays in place with the
 flags of its own last tick: its age is still the consumer's to check.
 

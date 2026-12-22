@@ -25,7 +25,7 @@ def test_habituation_triggers_and_recovers(monkeypatch):
     module = HabituationModule("habituation")
 
     # First event
-    ctx.set("perception", {"sound": True})
+    ctx.set("perception", {"sound": True, "sound_valid": True})
     module.tick(ctx)
     assert not ctx.get("habituation:sound:habituated")
 
@@ -41,7 +41,7 @@ def test_habituation_triggers_and_recovers(monkeypatch):
 
     # After recovery window with no events, habituation should clear
     t["now"] += 3.0
-    ctx.set("perception", {"sound": False})
+    ctx.set("perception", {"sound": False, "sound_valid": True})
     module.tick(ctx)
     # Next tick should have cleared habituation (count reset)
     assert ctx.get("habituation:sound:habituated") in (False, None)
