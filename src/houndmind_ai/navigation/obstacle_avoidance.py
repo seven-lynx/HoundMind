@@ -75,13 +75,17 @@ class ObstacleAvoidanceModule(Module):
 
     def tick(self, context) -> None:
         perception = context.get("perception") or {}
-        obstacle = perception.get("obstacle", False)
+        # Branch on the validity flag before the value: a sonar that did not answer reads
+        # `obstacle: False, obstacle_valid: False`, which is unproven, never a clear path.
+        obstacle_valid = bool(perception.get("obstacle_valid", False))
+        obstacle = bool(perception.get("obstacle", False))
         sensor_reading = context.get("sensor_reading")
-        distance = (
-            getattr(sensor_reading, "distance_cm", None)
-            if sensor_reading
-            else perception.get("distance")
-        )
+        if sensor_reading is not None:
+            distance = getattr(sensor_reading, "distance_cm", None)
+            distance_valid = bool(getattr(sensor_reading, "distance_valid", False))
+        else:
+            distance = perception.get("distance")
+            distance_valid = bool(perception.get("distance_valid", False))
 
         settings = (context.get("settings") or {}).get("navigation", {})
         avoid_action = settings.get("avoid_action", "backward")
@@ -115,11 +119,20 @@ class ObstacleAvoidanceModule(Module):
         stuck_recovery = None
         # ...existing code...
 
-        # Emergency retreat if obstacle is too close.
-        if isinstance(distance, (int, float)) and 0 < distance <= emergency_stop_cm:
+        # Emergency retreat if obstacle is too close, on a distance the sensor proved.
+        if (
+            distance_valid
+            and isinstance(distance, (int, float))
+            and 0 < distance <= emergency_stop_cm
+        ):
             nav_action = avoid_action
             self._record_no_go("forward", now)
             nav_led = "retreat"
+        elif not obstacle_valid:
+            # The snapshot did not prove the way clear: hold the safe action instead of reading
+            # a silent sonar (or an unproven range) as permission to keep driving.
+            nav_action = safe_action
+            self._record_no_go("forward", now)
         else:
             clear_streak_min = int(settings.get("clear_path_streak_min", 0))
             if (
@@ -294,13 +307,24 @@ class ObstacleAvoidanceModule(Module):
             context.set("gentle_recovery_active", False)
             context.set("energy_speed_hint", None)
 
-        # Emergency retreat if obstacle is too close.
-        if isinstance(distance, (int, float)) and 0 < distance <= emergency_stop_cm:
+        # Emergency retreat if obstacle is too close, on a distance the sensor proved.
+        if (
+            distance_valid
+            and isinstance(distance, (int, float))
+            and 0 < distance <= emergency_stop_cm
+        ):
             self._publish(context, avoid_action)
             self._record_no_go("forward", now)
             logger.info(
                 "Navigation emergency retreat: %s (distance=%s)", avoid_action, distance
             )
+            return
+
+        if not obstacle_valid:
+            # The snapshot did not prove the way clear: hold the safe action instead of reading
+            # a silent sonar (or an unproven range) as permission to keep driving.
+            self._publish(context, safe_action)
+            self._record_no_go("forward", now)
             return
 
         clear_streak_min = _safe_int(settings.get("clear_path_streak_min", 0), 0)

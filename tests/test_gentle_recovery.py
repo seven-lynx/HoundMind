@@ -28,6 +28,9 @@ def test_gentle_recovery_triggers_and_clears(monkeypatch):
     )
     context = DummyContext()
     context["settings"] = make_settings()
+    # A valid clear reading: the navigator scans on a proven snapshot, and this test is the
+    # gentle-recovery path, not the unproven-sonar one.
+    context["perception"] = {"obstacle": False, "obstacle_valid": True}
     # Patch _check_stuck to always return True
     monkeypatch.setattr(module, "_check_stuck", lambda ctx, s, n: True)
     # Patch _apply_avoidance_strategy to do nothing
