@@ -96,15 +96,6 @@ _ANGLE_ATTRS = {
 _NUDGE_SPEED = 30
 
 
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
 #: The SH3001's sensitivity at the ranges `sh3001_init` configures, taken from the vendor's own
 #: `sh3001.py:16-17`. `Pidog.accData`/`gyroData` are raw counts: the driver thread reads
 #: `_sh3001_getimudata()` (`pidog.py:461`), not `get_calibrated_data()`.
@@ -145,15 +136,6 @@ def to_physical(
         offset = _axis_value(bias, index, 0.0)
         converted.append((float(raw[index]) - offset) / divisor)
     return (converted[0], converted[1], converted[2])
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 class PidogHAL:
@@ -293,9 +275,9 @@ class PidogHAL:
     def _raw_distance_samples(
         self, dog: Any, samples: int, between_reads_s: float
     ) -> list[float]:
-        min_cm = _safe_float(self._sensor_cfg.get("distance_min_cm", 2), 2.0)
-        max_cm = _safe_float(self._sensor_cfg.get("distance_max_cm", 200), 200.0)
-        delay = max(0.0, _safe_float(between_reads_s, 0.0))
+        min_cm = as_float(self._sensor_cfg.get("distance_min_cm", 2), 2.0)
+        max_cm = as_float(self._sensor_cfg.get("distance_max_cm", 200), 200.0)
+        delay = max(0.0, as_float(between_reads_s, 0.0))
         values: list[float] = []
         for _ in range(max(1, samples)):
             try:
@@ -314,21 +296,21 @@ class PidogHAL:
 
     def _read_distance(self, dog: Any, now: float) -> tuple[float | None, bool]:
         debounce_s = max(
-            0.0, _safe_float(self._sensor_cfg.get("distance_debounce_s", 0.0), 0.0)
+            0.0, as_float(self._sensor_cfg.get("distance_debounce_s", 0.0), 0.0)
         )
         if debounce_s > 0 and self._last_distance is not None:
             if (now - self._last_distance_ts) < debounce_s:
                 return self._last_distance, True
 
-        samples = max(1, _safe_int(self._sensor_cfg.get("distance_samples", 3), 3))
+        samples = max(1, as_int(self._sensor_cfg.get("distance_samples", 3), 3))
         delay = max(
-            0.0, _safe_float(self._sensor_cfg.get("distance_sample_delay_s", 0.03), 0.03)
+            0.0, as_float(self._sensor_cfg.get("distance_sample_delay_s", 0.03), 0.03)
         )
         use_median = bool(self._sensor_cfg.get("distance_use_median", True))
-        outlier_z = _safe_float(
+        outlier_z = as_float(
             self._sensor_cfg.get("distance_outlier_reject_z", 0.0), 0.0
         )
-        ema_alpha = _safe_float(self._sensor_cfg.get("distance_ema_alpha", 0.0), 0.0)
+        ema_alpha = as_float(self._sensor_cfg.get("distance_ema_alpha", 0.0), 0.0)
 
         values = self._raw_distance_samples(dog, samples, delay)
         if outlier_z > 0.0 and len(values) >= 3:
@@ -358,7 +340,7 @@ class PidogHAL:
 
     def _read_touch(self, dog: Any, now: float) -> tuple[str, bool]:
         debounce_s = max(
-            0.0, _safe_float(self._sensor_cfg.get("touch_debounce_s", 0.05), 0.05)
+            0.0, as_float(self._sensor_cfg.get("touch_debounce_s", 0.05), 0.05)
         )
         try:
             raw = dog.dual_touch.read() or "N"
@@ -427,7 +409,7 @@ class PidogHAL:
         the vendor's `Pidog.get_battery_voltage` forwards to a deprecated `robot_hat` shim that warns
         on every call, so the warning is suppressed here instead of flooding the log at poll rate.
         """
-        poll_s = max(0.0, _safe_float(self._sensor_cfg.get("battery_poll_s", 2.0), 2.0))
+        poll_s = max(0.0, as_float(self._sensor_cfg.get("battery_poll_s", 2.0), 2.0))
         if self._battery_v is not None and poll_s > 0 and (now - self._battery_ts) < poll_s:
             return self._battery_v, True
         reader = getattr(dog, "get_battery_voltage", None)
@@ -459,9 +441,9 @@ class PidogHAL:
             imu = getattr(dog, "imu", None)
             acc = to_physical(
                 (
-                    _safe_float(acc_raw[0], 0.0),
-                    _safe_float(acc_raw[1], 0.0),
-                    _safe_float(acc_raw[2], 0.0),
+                    as_float(acc_raw[0], 0.0),
+                    as_float(acc_raw[1], 0.0),
+                    as_float(acc_raw[2], 0.0),
                 ),
                 getattr(imu, "acc_scale", ACC_LSB_PER_G),
                 ACC_LSB_PER_G,
@@ -469,9 +451,9 @@ class PidogHAL:
             )
             gyro = to_physical(
                 (
-                    _safe_float(gyro_raw[0], 0.0),
-                    _safe_float(gyro_raw[1], 0.0),
-                    _safe_float(gyro_raw[2], 0.0),
+                    as_float(gyro_raw[0], 0.0),
+                    as_float(gyro_raw[1], 0.0),
+                    as_float(gyro_raw[2], 0.0),
                 ),
                 getattr(imu, "gyro_scale", GYRO_LSB_PER_DPS),
                 GYRO_LSB_PER_DPS,
@@ -481,7 +463,7 @@ class PidogHAL:
             logger.debug("IMU read failed", exc_info=True)
             return None, None, False
 
-        alpha = _safe_float(self._sensor_cfg.get("imu_lpf_alpha", 0.0), 0.0)
+        alpha = as_float(self._sensor_cfg.get("imu_lpf_alpha", 0.0), 0.0)
         if 0.0 < alpha <= 1.0:
             self._acc_lpf = self._low_pass(self._acc_lpf, acc, alpha)
             self._gyro_lpf = self._low_pass(self._gyro_lpf, gyro, alpha)
@@ -656,7 +638,7 @@ class PidogHAL:
         if not text or self._closed:
             return
         self._ensure_audio_thread()
-        payload = (text, max(0, min(_safe_int(volume, 70), 100)))
+        payload = (text, max(0, min(as_int(volume, 70), 100)))
         try:
             self._audio.put_nowait(payload)
         except queue.Full:

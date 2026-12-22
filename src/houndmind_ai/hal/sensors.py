@@ -21,27 +21,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from houndmind_ai.core.module import Module
-from houndmind_ai.hal.iface import DogHAL, SensorSnapshot
+from houndmind_ai.hal.iface import DogHAL, SensorSnapshot, as_float, as_int
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 @dataclass
@@ -155,7 +137,7 @@ class SensorService:
         return SensorReading.from_snapshot(snapshot)
 
     def _loop(self) -> None:
-        interval = 1.0 / max(1.0, _safe_float(self._settings.get("poll_hz", 10), 10.0))
+        interval = 1.0 / max(1.0, as_float(self._settings.get("poll_hz", 10), 10.0))
         while not self._stop.is_set():
             start = time.time()
             reading = self.read_once()
@@ -176,7 +158,7 @@ class SensorService:
             time.sleep(max(0.0, interval - elapsed))
 
     def _history_size(self) -> int:
-        return max(1, _safe_int(self._settings.get("history_size", 10), 10))
+        return max(1, as_int(self._settings.get("history_size", 10), 10))
 
 
 class SensorModule(Module):
@@ -242,7 +224,7 @@ class SensorModule(Module):
             "sensor_health",
             {
                 "timestamp": reading.timestamp,
-                "age_s": max(0.0, now - _safe_float(reading.timestamp, now)),
+                "age_s": max(0.0, now - as_float(reading.timestamp, now)),
                 "distance_valid": reading.distance_valid,
                 "touch_valid": reading.touch_valid,
                 "sound_valid": reading.sound_valid,
