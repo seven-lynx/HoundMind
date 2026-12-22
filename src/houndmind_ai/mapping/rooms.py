@@ -28,6 +28,8 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from houndmind_ai.hal.iface import as_float
+
 __all__ = [
     "KEEP_OUT_SAMPLE_CM",
     "REGION_MARGIN_CM",
@@ -52,18 +54,6 @@ KEEP_OUT_SAMPLE_CM = 5.0
 #: inside the region (H5). A stride that ends nearer than this to the edge is a body against a wall, not a
 #: walk inside a room; a step that moves *toward* the region is never refused on it.
 REGION_MARGIN_CM = 15.0
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """A finite float, or `default`. A heading, a step and a drawn coordinate all arrive as `Any`."""
-    try:
-        if value is None:
-            return default
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    return number if math.isfinite(number) else default
-
 
 
 def _point(value: Any) -> tuple[float, float] | None:
@@ -309,9 +299,9 @@ def step_inside_region(
     current = _point(pose)
     if not vertices or current is None:
         return True
-    heading = math.radians(_safe_float(heading_deg, 0.0))
-    step = _safe_float(step_cm, 0.0)
-    margin = _safe_float(margin_cm, REGION_MARGIN_CM)
+    heading = math.radians(as_float(heading_deg, 0.0))
+    step = as_float(step_cm, 0.0)
+    margin = as_float(margin_cm, REGION_MARGIN_CM)
     predicted = (
         current[0] + step * math.sin(heading),
         current[1] + step * math.cos(heading),
