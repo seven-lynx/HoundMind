@@ -586,6 +586,16 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **An unanswered sensor is no longer read as a clear path or a stimulus** - the fused `perception`
+  snapshot has carried `obstacle_valid`, `distance_valid`, `touch_valid` and `sound_valid` beside its
+  values, but the consumers still read the value with a default, so a silent sonar was
+  `obstacle: False` and looked like an open floor (#270). `navigation/obstacle_avoidance.py` now holds
+  `safe_action` when `obstacle_valid` is false and retreats only on a valid distance;
+  `behavior/fsm.py` gates its obstacle, touch and sound reactions and the energy boosts,
+  `behavior/attention.py` requires `sound_valid`, `behavior/habituation.py` counts only valid
+  stimuli, and `optional/energy_emotion.py` raises `alert` only from a valid obstacle or sound.
+  `tests/test_perception_consumers.py` pins the consumer side. The same work found and filed the
+  duplicated decision pass in the navigator (#469).
 - **The install guides and architecture page agree on what a restart restores** - `docs/SSH_INSTALL_AND_BRINGUP.md` said autonomy comes back and a dog could start moving on its own, while `docs/INSTALL.md` said a walk does not come back (#456). Under the shipped config the install guide is right: the runtime starts in `mode idle`, but `behavior.autonomy_enabled` ships `false`, so behaviour publishes only its idle posture. If the key is set `true`, behaviour draws on its first tick after boot and a `patrol` or `explore` draw publishes a gait intent the gateway resolves on the next tick; navigation and scanning still resume in `idle`. All three pages now say the same thing and name `mode rest` as the way to keep the dog still.
 - **The PiDog guide lists every heading as plain text** - `docs/PIDOG_PROGRAMMING_GUIDE.md` repeated
   its opening blockquote and carried emoji in nine headings, which left the Contents anchors on the
