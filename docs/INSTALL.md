@@ -90,6 +90,16 @@ first symptom is not a warning: the Pi browns out and reboots, which reads exact
 runtime cannot prevent it, and `sensors.battery_poll_s` only reports what the HAT measures after the
 fact.
 
+**Supply and cooling.** A Raspberry Pi 4 needs a genuine **5 V 3 A** USB-C supply (15 W); its bare
+board draws about 0.6 A idle and 1.2-1.25 A under stress, the camera about 250 mA, and a 5 V fan
+about 60 mA. Undervoltage is logged below **4.63 V**. Fit a **fan and vents**: the Pi 4 throttles
+Arm cores from **80 C to 85 C** and hard-limits at **85 C**, and an unventilated case reached
+throttling in under 10 minutes under load. The twelve servos share the HAT rail (a stalled servo
+can draw up to 1.2 A), so keep the pack charged and the USB-C supply attached for extended runs.
+`docs/HARDWARE_TEST.md` [section 12](HARDWARE_TEST.md#12-thermal-and-power-soak) is the soak that
+logs `vcgencmd measure_temp` at 1 Hz and `vcgencmd get_throttled` and treats sustained throttling
+or undervoltage as failure.
+
 Check the rail before a run, and after any reboot nobody asked for:
 
 ```bash

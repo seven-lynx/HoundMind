@@ -36,6 +36,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 25. [`validate_calibration`](#25-validate_calibration)
 26. [`soak_run`](#26-soak_run)
 27. [`validate_routines`](#27-validate_routines)
+28. [`soak_thermal`](#28-soak_thermal)
 
 ---
 
@@ -68,6 +69,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | Is the saved servo trim consistent with the twelve channels? | `validate_calibration` |
 | Does the loop survive two thousand ticks of nothing going wrong? | `soak_run` |
 | Will these routine files load, or will the dog ignore them at boot? | `validate_routines` |
+| Is the Pi 4 cooling and supply holding under a continuous soak? | `soak_thermal` |
 
 ## 2. Motion risk
 
@@ -79,6 +81,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | `step_calibrate` | **yes, unless `--fake`** — it walks toward a wall by design. `--confirm-clearance` is mandatory, `--stop-at` defaults to 45 cm, and every step passes the runtime's interlock |
 | `camera_check`, `list_audio_devices`, `imu_calibrate`, `audio_check`, `collect_support_bundle`, `replay_decisions`, `download_opencv_models`, `validate_rtabmap_adapter`, `validate_phrases`, `validate_calibration`, `validate_config`, `validate_routines`, `bench_tick`, `map_inspect`, `place_match` | no |
 | `soak_run` | no — a fake dog by construction: there is no `--hal` flag, and `api` is switched off before the registry starts, so it cannot bind a port or fight a service |
+| `soak_thermal` | no — it only reads `vcgencmd` temperature and throttle flags and writes a CSV |
 | `camera_record`, `slam_replay` | no — both switch every motion-capable module off. `camera_record` needs the camera, never the legs; `slam_replay --host` runs a clip through the loop, not through the servos |
 | `calibrate_servos` | **yes, with `--interactive`** — every keypress re-poses as it saves. Without that flag it only reads and saves: a legs write lands on the pose the dog already holds (#263) |
 | `servo_level` | **yes, only with `--apply`** — it nudges each of the eight leg joints twice per pass |
@@ -952,4 +955,31 @@ directory with no routine files says so and exits `0`, because an empty director
 
 Exit `0` every file loaded, `1` at least one was refused, `2` the directory does not exist or the
 config would not load. Read-only: nothing is written and nothing moves.
+
+## 28. `soak_thermal`
+
+Logs the Pi 4's temperature and throttle flags through a continuous soak, writes a CSV, and fails
+when the supply or cooling is not holding. Run it beside the real workload (camera, audio and
+optional inference) for at least 1-2 hours after thermal equilibrium; it is the procedure in
+`docs/HARDWARE_TEST.md` [section 12](HARDWARE_TEST.md#12-thermal-and-power-soak).
+
+```bash
+python -m tools.soak_thermal
+python -m tools.soak_thermal --duration-s 3600 --out logs/soak_thermal.csv
+```
+
+| Flag | Meaning |
+|---|---|
+| `--duration-s N` | seconds to sample (default `1800`; `0` takes one sample and exits) |
+| `--interval-s S` | sample period (default `1.0`, i.e. `vcgencmd measure_temp` at 1 Hz) |
+| `--out PATH` | CSV path (default `logs/soak_thermal.csv`) |
+| `--temp-limit-c C` | failure threshold (default `80.0`) |
+| `--sustained-samples N` | consecutive throttled samples counted as sustained (default `5`) |
+
+Each second it runs `vcgencmd measure_temp` and `vcgencmd get_throttled` and writes a row
+(`timestamp,unix_s,temp_c,throttled`). Exit `1` and prints each failure when a sample reaches the
+temperature limit, any under-voltage flag is set (bit 0 `0x1` or sticky bit 16 `0x10000`),
+throttling bits 1/2/17/18 hold for the configured consecutive samples, or a reading is missing.
+Exit `2` when the arguments are refused, the CSV cannot be written, or `vcgencmd` fails. It
+only reads the two vendor commands and writes the CSV; it never touches the servos or the API.
 

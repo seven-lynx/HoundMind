@@ -10,6 +10,13 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Thermal and power soak logging** - a Pi 4 throttles Arm cores from 80 C to 85 C and hard-limits
+  at 85 C, while the 5 V rail needs a real 3 A supply (idle ~0.6 A, stress 1.2-1.25 A, camera
+  ~250 mA, fan ~60 mA; undervoltage below 4.63 V) shared with twelve servos (stall up to 1.2 A
+  each). `python -m tools.soak_thermal` samples `vcgencmd measure_temp` at 1 Hz and
+  `vcgencmd get_throttled` into a CSV, failing at 80 C, any undervoltage flag, throttling on five
+  consecutive samples, or a missing reading. `docs/HARDWARE_TEST.md` gains the supply/fan
+  requirements and section 12's soak procedure; `docs/INSTALL.md` carries the same limits.
 - **Return home when the pose degrades** - after an absolute localization fix (`slam`/`place`/`user`) the
   dog can fall back to `dead_reckoning`; `navigation/home_return.py` watches that tier and, after
   `settings.home_return.demotion_ticks` (ships `10`) consecutive demoted ticks, publishes one

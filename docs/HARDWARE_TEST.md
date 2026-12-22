@@ -25,7 +25,8 @@ proved, and a failure skipped once is a failure that comes back as a mystery lat
 9. [Step 6 — Motion, and only motion](#9-step-6--motion-and-only-motion)
 10. [When something fails](#10-when-something-fails)
 11. [Recording the run](#11-recording-the-run)
-12. [What this guide does not cover](#12-what-this-guide-does-not-cover)
+12. [Thermal and power soak](#12-thermal-and-power-soak)
+13. [What this guide does not cover](#13-what-this-guide-does-not-cover)
 
 ---
 
@@ -81,6 +82,16 @@ cell. Servo motion needs the pack, so a motion step "on mains" is expected to dr
 replace it, and do not start step 6. A Pi 4 under the PiDog pack's regulator draws more than a
 partly discharged pack can supply through the HAT, and a brown-out costs the SD card as well as the
 run (#185).
+
+**Supply and cooling requirements.** The Pi 4 needs a real **5 V 3 A** USB-C supply (15 W, the
+stock adapter; a phone charger is not a 15 W supply for a long run). The bare board draws about
+0.6 A idle, 0.78 A playing H.264 and 1.2-1.25 A under stress; the camera adds about 250 mA and a
+5 V case fan about 60 mA. Undervoltage is logged below **4.63 V**. Fit a **fan and vents** — a
+Pi 4 throttles Arm cores progressively from **80 C to 85 C** and hard-limits at **85 C**, and an
+unventilated official case reached throttling in under 10 minutes under stress while a fan kept
+the board at or below 60 C. Twelve servos share the HAT rail and a stalled servo can draw up to
+1.2 A each, so servo transients are the brown-out risk: keep the pack charged and the USB-C
+supply attached for extended debugging and soak runs.
 
 ### 2.1 Keep the previous boot's log
 
@@ -451,7 +462,32 @@ The bundle carries `metadata.json` (timestamp, commit, trace id), everything in 
 | `logs/houndmind_events.jsonl` | `event_log` | the event snapshot, 5 MB cap then rotate to `.1` |
 | `logs/houndmind_decisions.jsonl` | `decision_log` | one record per tick: intent, source, vetoes, inputs |
 
-## 12. What this guide does not cover
+## 12. Thermal and power soak
+
+This is the soak that proves the enclosure and supply for a continuous load: the real controller
+with camera capture, audio and optional inference running for at least **1-2 hours** after thermal
+equilibrium, at the highest expected ambient temperature, with the fan and vents fitted.
+
+```bash
+python -m tools.soak_thermal --duration-s 3600 --out logs/soak_thermal.csv
+```
+
+The tool samples the two vendor commands every second (1 Hz): `vcgencmd measure_temp` and
+`vcgencmd get_throttled`; the same two commands can be checked by hand at any point:
+
+```bash
+vcgencmd measure_temp
+vcgencmd get_throttled     # 0x0 across the soak
+```
+
+**Failure conditions:** any sample at or above **80 C**, any under-voltage flag (bit 0 `0x1` or
+sticky bit 16 `0x10000`), throttling (bits 1, 2, 17, 18) on five consecutive samples, or a missing
+reading. A pass has temperature below 80 C, `get_throttled=0x0`, and no undervoltage. If the Pi
+reaches 80 C, add cooling rather than accept throttling; if undervoltage appears, use a 5 V 3 A
+supply and check the pack is not sagging. Record the CSV and the maximum temperature with the
+run.
+
+## 13. What this guide does not cover
 
 - **It is a procedure, not a gate.** Step 2's exit code is always 0 (#109), so the verdict is read
   by a human from the output. Do not script a green/red from it yet.
