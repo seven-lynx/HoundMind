@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 
 logger = logging.getLogger(__name__)
 
@@ -67,20 +68,6 @@ def _retry_after_seconds(exc: urllib.error.HTTPError) -> float | None:
     except Exception:
         return None
     return max(0.0, min(value, 30.0))
-
-
-def _safe_float(value: Any, default: float) -> float:
-    try:
-        return float(value)
-    except Exception:
-        return default
-
-
-def _safe_int(value: Any, default: int) -> int:
-    try:
-        return int(value)
-    except Exception:
-        return default
 
 
 class AssistantModule(Module):
@@ -153,12 +140,12 @@ class AssistantModule(Module):
         self._system_prompt = str(
             settings.get("system_prompt", DEFAULT_SYSTEM_PROMPT) or DEFAULT_SYSTEM_PROMPT
         )
-        self._max_tokens = _safe_int(settings.get("max_tokens", 256), 256)
-        self._timeout_s = _safe_float(settings.get("timeout_s", 8.0), 8.0)
-        rate = _safe_int(settings.get("requests_per_minute", 10), 10)
+        self._max_tokens = as_int(settings.get("max_tokens", 256), 256)
+        self._timeout_s = as_float(settings.get("timeout_s", 8.0), 8.0)
+        rate = as_int(settings.get("requests_per_minute", 10), 10)
         self._min_interval_s = 60.0 / rate if rate > 0 else 0.0
-        self._max_failures = _safe_int(settings.get("max_failures", 3), 3)
-        self._max_transient_retries = _safe_int(settings.get("max_transient_retries", 3), 3)
+        self._max_failures = as_int(settings.get("max_failures", 3), 3)
+        self._max_transient_retries = as_int(settings.get("max_transient_retries", 3), 3)
 
         self._context = context
         context.set("voice_question_handler", self.answer)

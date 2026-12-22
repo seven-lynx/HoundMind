@@ -7,13 +7,7 @@ from collections import deque
 from typing import Any
 
 from houndmind_ai.core.module import Module
-
-
-def _safe_float(v: Any, default: float = 0.0) -> float:
-    try:
-        return float(v)
-    except Exception:
-        return default
+from houndmind_ai.hal.iface import as_float
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +197,7 @@ class SlamPi4Module(Module):
         if not settings.get("enabled", True):
             return
 
-        interval = _safe_float(settings.get("interval_s", 0.2), 0.2)
+        interval = as_float(settings.get("interval_s", 0.2), 0.2)
         now = time.time()
         if now - self._last_ts < interval:
             return
@@ -221,7 +215,7 @@ class SlamPi4Module(Module):
         ts = None
         if imu and imu.get("timestamp"):
             try:
-                ts = _safe_float(imu.get("timestamp"), time.time())
+                ts = as_float(imu.get("timestamp"), time.time())
             except Exception:
                 ts = time.time()
         else:
@@ -243,7 +237,7 @@ class SlamPi4Module(Module):
             self._frames_in += 1
 
         # Trim buffer to configured max age
-        max_buffer_s = _safe_float(settings.get("max_buffer_s", 2.0), 2.0)
+        max_buffer_s = as_float(settings.get("max_buffer_s", 2.0), 2.0)
         cutoff = now - max_buffer_s
         while self._buffer and (self._buffer[0][0] < cutoff):
             self._buffer.popleft()
@@ -275,10 +269,10 @@ class SlamPi4Module(Module):
                 pose = self._adapter.get_pose() if self._adapter else None
                 if pose:
                     try:
-                        x = _safe_float(pose[0], 0.0)
-                        y = _safe_float(pose[1], 0.0)
-                        yaw = _safe_float(pose[5], 0.0) if len(pose) > 5 else 0.0
-                        conf = _safe_float(pose[6], 1.0) if len(pose) > 6 else 1.0
+                        x = as_float(pose[0], 0.0)
+                        y = as_float(pose[1], 0.0)
+                        yaw = as_float(pose[5], 0.0) if len(pose) > 5 else 0.0
+                        conf = as_float(pose[6], 1.0) if len(pose) > 6 else 1.0
                         self._pose = {"x": x, "y": y, "yaw": yaw, "confidence": conf}
                     except Exception:
                         pass
@@ -292,7 +286,7 @@ class SlamPi4Module(Module):
                 context.set("slam_trajectory", None)
 
             # Optionally export map to file with selectable format
-            map_export_interval = _safe_float(settings.get("map_export_interval_s", 0), 0.0)
+            map_export_interval = as_float(settings.get("map_export_interval_s", 0), 0.0)
             map_export_path = settings.get("map_export_path")
             map_export_format = (settings.get("map_export_format") or "json").lower()
             if map_export_interval > 0 and map_export_path:
@@ -379,7 +373,7 @@ class SlamPi4Module(Module):
         if imu:
             gyro = imu.get("gyro")
         if isinstance(gyro, (list, tuple)) and len(gyro) >= 3:
-            yaw += _safe_float(gyro[2], 0.0) * _safe_float(settings.get("gyro_scale", 0.0), 0.0)
+            yaw += as_float(gyro[2], 0.0) * as_float(settings.get("gyro_scale", 0.0), 0.0)
         self._pose = {
             "x": float(self._pose.get("x", 0.0)),
             "y": float(self._pose.get("y", 0.0)),
