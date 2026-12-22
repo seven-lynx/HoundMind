@@ -7,6 +7,7 @@ from enum import StrEnum
 
 from houndmind_ai.behavior.library import BehaviorLibrary, BehaviorLibraryConfig
 from houndmind_ai.behavior.registry import BehaviorRegistry
+from houndmind_ai.behavior.training import CueHabituation, CueKind, TrainingProtocol
 from houndmind_ai.core.module import Module
 from houndmind_ai.kernel.actions import ActionClass, repertoire_from_settings
 from houndmind_ai.kernel.commands import Source
@@ -77,6 +78,11 @@ class BehaviorModule(Module):
         # Entry beats that were refused, so a typo in `behavior.state_expressions` is one warning
         # rather than one per transition.
         self._warned_beats: set[str] = set()
+        # Teaching cues without a configured outcome expression warn once per state.
+        self._warned_cue_outcomes: set[str] = set()
+        # Cue timing / reward protocol and per-cue habituation (research brief 3).
+        self._training = TrainingProtocol()
+        self._cue_habituation = CueHabituation()
         # habituation tracking: counts and last timestamp per stimulus type
         self._stim_counts: dict[str, int] = {}
         self._stim_last_ts: dict[str, float] = {}
@@ -156,6 +162,11 @@ class BehaviorModule(Module):
 
         # Behavior settings are centralized in settings.json for easy tuning.
         settings = (context.get("settings") or {}).get("behavior", {})
+        self._training.configure(settings)
+        self._cue_habituation.configure(
+            threshold=int(settings.get("habituation_threshold", 3)),
+            recovery_s=float(settings.get("habituation_recovery_s", 30.0)),
+        )
         # The idle picker runs later through the registry, with no arguments, so it reads these two.
         self._idle_settings = settings
         # Energy / internal state: initialize, apply stimulus boosts, decay, and persist.
@@ -537,7 +548,10 @@ class BehaviorModule(Module):
                 settings, entered_state, bool(context.get("quiet_mode_active"))
             )
             if cue is not None:
+                cue = self._cue_after_habituation(context, settings, cue, now)
+            if cue is not None:
                 params = {"cue": cue}
+                self._note_entry_cue(context, entered_state, cue, action, now)
 
         self._publish(context, action, params)
 
@@ -616,12 +630,76 @@ class BehaviorModule(Module):
         if quiet:
             return None
 
+        # Teaching mode refuses a cue with no outcome expression configured: a cue that predicts
+        # nothing teaches nothing, and the animal learns latent inhibition instead of the pairing.
+        training = settings.get("training")
+        if isinstance(training, dict) and training.get("teaching_mode", False):
+            outcome = entry.get("action")
+            if not isinstance(outcome, str) or not outcome.strip():
+                if state.value not in self._warned_cue_outcomes:
+                    self._warned_cue_outcomes.add(state.value)
+                    logger.warning(
+                        "Teaching cue for state %s refused: no outcome action configured",
+                        state.value,
+                    )
+                return None
+
         name = sound.strip()
         try:
             volume = int(settings.get("cue_volume", _CUE_VOLUME_DEFAULT))
         except (TypeError, ValueError):
             volume = _CUE_VOLUME_DEFAULT
         return {"name": name, "volume": max(0, min(100, volume))}
+
+    def _cue_after_habituation(
+        self, context, settings: dict, cue: dict[str, object], now: float
+    ) -> dict[str, object] | None:
+        """Count and suppress one cue by name; a different cue keeps its own count."""
+        if not bool(settings.get("habituation_enabled", False)):
+            return cue
+        name = str(cue.get("name", "")).strip()
+        if not name:
+            return cue
+        self._cue_habituation.configure(
+            threshold=int(settings.get("habituation_threshold", 3)),
+            recovery_s=float(settings.get("habituation_recovery_s", 30.0)),
+        )
+        habituated = self._cue_habituation.observe(name, now)
+        context.set(f"habituation:cue:{name}:habituated", bool(habituated))
+        if not habituated:
+            return cue
+        context.set(
+            "behavior_habituation",
+            {
+                "stimulus": f"cue:{name}",
+                "cue": name,
+                "count": self._cue_habituation.count(name),
+            },
+        )
+        return None
+
+    def _note_entry_cue(
+        self,
+        context,
+        state: BehaviorState,
+        cue: dict[str, object],
+        outcome: str,
+        now: float,
+    ) -> None:
+        """Record the cue and its same-tick outcome in the training protocol."""
+        name = str(cue.get("name", ""))
+        accepted = self._training.cue(
+            name, now, kind=CueKind.TEACHING, has_outcome=True
+        )
+        if accepted:
+            self._training.outcome(str(outcome), now)
+        record = self._training.state()
+        record["state"] = state.value
+        context.set("training_state", record)
+        if not accepted:
+            logger.warning(
+                "Training cue %r refused: %s", name, self._training.last_refusal
+            )
     def _publish(
         self, context, action: str, params: dict[str, object] | None = None
     ) -> None:

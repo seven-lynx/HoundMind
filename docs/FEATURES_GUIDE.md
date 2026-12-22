@@ -757,6 +757,30 @@ dog enters the state.
   vendor's sounds directory` ([#81](https://github.com/seven-lynx/HoundMind/issues/81)).
 - Audio never blocks the loop: `hal.sound` queues onto the HAL's audio thread.
 
+### Cue timing, reward and markers (`settings.behavior.training`)
+
+The animal-learning evidence puts a bound on how far a cue and its outcome, or a response and its
+reward, may be separated: conditioning weakens as the gap grows, and trace gaps of 500-1000 ms
+change the regime. Each entry cue is therefore recorded with its same-tick outcome in
+`training_state`, and the protocol refuses an outcome or reward outside the bound.
+
+| Key | Ships | Meaning |
+|---|---|---|
+| `settings.behavior.training.cue_outcome_max_gap_s` | `0.5` | Maximum seconds between a cue and its outcome; one 10 Hz tick is ~100 ms. |
+| `settings.behavior.training.reward_max_latency_s` | `0.5` | Maximum seconds between a response and its reward; a reward with no response is refused. |
+| `settings.behavior.training.teaching_mode` | `false` | When on, an entry cue whose state has no `action` outcome expression is refused with one warning instead of being played. |
+| `settings.behavior.training.marker_requires_pairing` | `true` | A marker (clicker/verbal bridge) is refused until it has been paired with the primary reward. |
+| `settings.behavior.training.paired_markers` | `[]` | Marker names already paired; runtime pairing via `TrainingProtocol.pair_marker()` also works. |
+
+- **Reward is response-contingent.** A reward with no response, or later than the configured
+  latency, is refused and names the refusal in `training_state`/`TrainingProtocol.last_refusal`.
+- **Cues compete.** Each cue name has its own habituation count and recovery
+  (`habituation:cue:<name>:habituated`); `woohoo` repeating does not habituate `single_bark_1`.
+  The top-level `settings.habituation` module remains the per-stimulus `sound`/`touch` counter.
+- **No teaching cue without an outcome.** In teaching mode a bare `"sound"` with no `"action"` in
+  `state_expressions` is refused (latent inhibition teaches the dog the cue predicts nothing);
+  the `sound` still rides a state entry only when an outcome expression is configured.
+
 ### Choosing an action
 
 Every behaviour bucket (`idle`, `alert`, `avoid`, `play`, `rest`, `patrol`, `explore`, `interact`) is

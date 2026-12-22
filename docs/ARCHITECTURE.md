@@ -81,6 +81,7 @@ src/houndmind_ai/
               route_follower.py  home_return.py
   mapping/    mapper.py  path_planner.py  home_map.py  planner.py  rooms.py  room_scale.py
   behavior/   fsm.py  library.py  registry.py  attention.py  habituation.py  routine_runner.py
+              training.py
   perception/ fusion.py  place_views.py
   calibration/ workflow.py
   logging/    event_logger.py  decision_log.py  led_manager.py

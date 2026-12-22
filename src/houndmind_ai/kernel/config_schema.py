@@ -993,6 +993,19 @@ _STATE_EXPRESSIONS = Section(
     }
 )
 
+# `behavior/training.py` — cue/reward timing and marker pairing from the animal-learning
+# evidence. The 0.5 s defaults keep cue -> outcome and response -> reward inside one or two
+# ticks at 10 Hz; teaching mode refuses a cue whose state entry has no outcome action.
+_TRAINING = Section(
+    fields={
+        "cue_outcome_max_gap_s": _NON_NEGATIVE,
+        "reward_max_latency_s": _NON_NEGATIVE,
+        "teaching_mode": Bool(),
+        "marker_requires_pairing": Bool(),
+        "paired_markers": _NAMES,
+    }
+)
+
 # `behavior/fsm.py` — the state machine's whole repertoire. `catalog` and `action_classes` are
 # replaced at load from `config/actions.jsonc` (see `core/config.py`), so they validate as a map of
 # action lists and a map of classifications respectively.
@@ -1041,6 +1054,7 @@ _BEHAVIOR = Section(
         # report (`hal/vendor.py::_warn_missing_sound`) - one owner, one wording (#90).
         "cue_volume": IntSpec(minimum=0, maximum=100),
         "cue_sounds": _NAMES,
+        "training": _TRAINING,
         "autonomy_enabled": Bool(),
         "autonomy_interval_s": _POSITIVE,
         "autonomy_modes": _NAMES,

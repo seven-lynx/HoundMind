@@ -298,6 +298,8 @@ flags of its own last tick: its age is still the consumer's to check.
 | `energy_level`, `energy_speed_hint` | `float`, `str \| None` — 0..1 energy (one producer: `behavior/fsm.py`, switched by `settings.energy.enabled`), and the speed hint the motors clamp to |
 | `emotion_state` | `str` — the label `optional/energy_emotion.py` publishes for LEDs and behaviour |
 | `behavior_habituation` | `dict` — `{stimulus, count}`, the per-stimulus counter `behavior/fsm.py` keeps |
+| `training_state` | `dict` — the last entry cue and its same-tick outcome (`last_cue`, `last_outcome`, `last_cue_outcome_gap_s`) plus the `behavior.training` bounds and `last_refusal` |
+| `habituation:cue:<name>:habituated` | `bool` — per-cue habituation, keyed by the cue sound name rather than a shared `sound` bucket |
 | `orientation_calibration_ok` | `bool` — a calibration run produced the z-axis bias (`orientation_bias_z`); `False` when it had no samples. Served as `nav.heading_calibrated` |
 
 `mapping/room_scale.py::RoomScale` is the H4 half of the mapping story: fed one sample per sonar tick

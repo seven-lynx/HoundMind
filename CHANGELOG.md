@@ -10,6 +10,16 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Cue timing, reward contingency, marker pairing and per-cue habituation** - the animal-learning
+  evidence puts short bounds on cue -> outcome and response -> reward gaps and treats cues as
+  competing rather than pooled. `behavior/training.py` adds `TrainingProtocol` and
+  `CueHabituation`; `behavior/fsm.py` records each entry cue with its same-tick outcome in
+  `training_state` and counts habituation per cue name
+  (`habituation:cue:<name>:habituated`). `behavior.training` carries
+  `cue_outcome_max_gap_s` / `reward_max_latency_s` (both `0.5`), `teaching_mode` (refuses a cue
+  whose state has no outcome action), `marker_requires_pairing` and `paired_markers`. A reward
+  without a response, an outcome past the bound, or an unpaired marker is refused; tests are in
+  `tests/test_cue_timing.py` and `tests/test_behavior_lifelike.py`.
 - **Thermal and power soak logging** - a Pi 4 throttles Arm cores from 80 C to 85 C and hard-limits
   at 85 C, while the 5 V rail needs a real 3 A supply (idle ~0.6 A, stress 1.2-1.25 A, camera
   ~250 mA, fan ~60 mA; undervoltage below 4.63 V) shared with twelve servos (stall up to 1.2 A

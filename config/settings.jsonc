@@ -983,6 +983,18 @@
         "snoring",
         "woohoo"
       ],
+      // Cue/reward timing from the animal-learning evidence: cue -> outcome and response ->
+      // reward should stay within ~0.5 s (a trace gap of 500-1000 ms slows acquisition). Reward is
+      // contingent on a response, a marker is used only after pairing, and habituation counts
+      // each cue name separately. `teaching_mode` refuses an entry cue whose state has no `action`
+      // outcome configured.
+      "training": {
+        "cue_outcome_max_gap_s": 0.5,
+        "reward_max_latency_s": 0.5,
+        "teaching_mode": false,
+        "marker_requires_pairing": true,
+        "paired_markers": []
+      },
       // Optional micro-idle behaviors (lifelike idle). Disabled by default.
       "micro_idle_enabled": true,
       // Candidate actions to emit during idle (must exist in action catalog).
