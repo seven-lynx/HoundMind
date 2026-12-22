@@ -978,10 +978,17 @@ still reports the exemption in `supervisor.exempt` with its reason, so "exempt" 
 ---
 
 ## 11) Sensor Health
-**What it does:** Paints a per-sensor staleness badge through `led_request:health`, using the
-validity flags the HAL already publishes. It is a display, not a gate: the raw `distance_valid`,
-`touch_valid`, `sound_valid`, `imu_valid` and `battery_valid` flags are published whether this module
-runs or not, and the interlock reads those, never this.
+**What it does:** Paints a per-sensor staleness and plausibility badge through `led_request:health`,
+using the validity flags the HAL already publishes plus a distance plausibility check. It is a
+display, not a gate: the raw `distance_valid`, `touch_valid`, `sound_valid`, `imu_valid` and
+`battery_valid` flags are published whether this module runs or not, and the interlock reads those,
+never this. The interlock itself refuses the forward family when the front distance is invalid or
+missing (`veto: "obstacle"`), while `backward` and the turns stay available.
+
+A fresh timestamp only proves the read completed (`hal/vendor.py::read()` stamps `ts=now` on every
+completed read), so the badge also flags a distance outside 2–400 cm (`out_of_range`), a jump faster
+than 500 cm/s between fresh samples (`rate_of_change`), and the same distance or IMU tuple repeated
+across five fresh samples (`stuck`). These are warnings (yellow), not a veto.
 
 **Default:** Disabled (`modules.sensor_health.enabled = false`), like the other safety-adjacent
 modules. `SensorHealthModule` also starts life outside `main.build_registry`, so enabling it in config

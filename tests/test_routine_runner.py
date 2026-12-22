@@ -73,6 +73,8 @@ class Rig:
 
     def __init__(self, directory: Path) -> None:
         self.hal = FakeDogHAL()
+        # A healthy front range: every locomotion step passes the interlock's forward rule.
+        self.hal.set_distance(100.0)
         self.context = DummyContext(settings_for(directory))
         HalModule("hal", hal=self.hal).start(self.context)
         self.gateway = MotionGatewayModule("motion_gateway")

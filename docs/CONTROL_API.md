@@ -474,9 +474,10 @@ Three rules the table implies, and a client should not have to discover:
 1. **`non_motion` is never vetoed.** A dog at 6.3 V must still be able to whine about it, and an LED
    must not be blocked because something is 8 cm away. It still spends its deadman: a stale colour
    request is as wrong as a stale gait.
-2. **The obstacle stop is the forward family** (`forward`), not every locomotion action. `backward`
-   and the turns are how the dog gets out of a corner; a turn-in-place refused at 8 cm is a dog
-   frozen facing a wall.
+2. **The obstacle stop is the forward family** (`forward`), not every locomotion action. An invalid
+   or missing front distance refuses the same family (the detail says the front distance is invalid);
+   `backward` and the turns are how the dog gets out of a corner, and a turn-in-place refused at 8 cm
+   is a dog frozen facing a wall.
 3. **The four gaits cannot be reclassified.** `forward`, `backward`, `turn_left` and `turn_right`
    are `locomotion` whatever the file says; a config that tries to weaken one is refused at load
    with the action named. `stop` is never vetoed, in any mode, from any class.

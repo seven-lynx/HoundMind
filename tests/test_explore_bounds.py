@@ -16,6 +16,7 @@ from houndmind_ai.act.gateway import MotionGatewayModule
 from houndmind_ai.act.interlock import Interlock
 from houndmind_ai.behavior.fsm import BehaviorModule, BehaviorState
 from houndmind_ai.core.runtime import RuntimeContext
+from houndmind_ai.hal.sensors import SensorReading
 from houndmind_ai.kernel.commands import Source
 from houndmind_ai.kernel.intents import IntentBoard
 
@@ -207,6 +208,22 @@ def test_an_absent_odometry_key_is_not_zero_distance(monkeypatch) -> None:
 def test_a_client_intent_still_outranks_the_explore_arm(monkeypatch) -> None:
     clock = Clock()
     mod, ctx, board = _module(monkeypatch, clock, explore={"max_distance_cm": 50})
+    ctx.set(
+        "sensor_reading",
+        SensorReading(
+            distance_cm=100.0,
+            touch="N",
+            sound_detected=False,
+            sound_direction=None,
+            acc=None,
+            gyro=None,
+            timestamp=T0,
+            distance_valid=True,
+            touch_valid=True,
+            sound_valid=True,
+            imu_valid=True,
+        ),
+    )
     gateway = MotionGatewayModule(
         "motion_gateway",
         interlock=Interlock(now=clock),

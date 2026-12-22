@@ -84,6 +84,7 @@ def test_an_injected_board_is_the_one_every_producer_sees() -> None:
     gateway = MotionGatewayModule("motion_gateway", interlock=Interlock(), board=board)
     context = RuntimeContext()
     gateway.start(context)
+    context.set("sensor_reading", reading(100.0))
 
     assert context.get("intent_board") is board
     board.publish("forward", Source.NAVIGATION)
@@ -149,7 +150,7 @@ def test_an_accepted_tick_says_so() -> None:
 
 
 def test_navigation_alone_wins() -> None:
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     ask(context, "forward")
     gateway.tick(context)
     assert context.get("motion_command")["action"] == "forward"
@@ -217,7 +218,7 @@ def test_a_watchdog_hold_still_outranks_a_routine() -> None:
 
 
 def test_behaviour_is_lowest_priority() -> None:
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     ask(context, "sit", Source.BEHAVIOUR)
     ask(context, "forward")
     gateway.tick(context)
@@ -236,7 +237,7 @@ def test_same_upstream_intent_is_not_reissued_every_tick() -> None:
 
 
 def test_a_new_intent_is_issued() -> None:
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     ask(context, "forward")
     gateway.tick(context)
     first_id = context.get("motion_command")["id"]
@@ -266,7 +267,7 @@ def test_an_intent_that_is_not_refreshed_expires() -> None:
     mid-action kept the dog walking forever (P3-1). Now silence is expiry.
     """
     clock = Clock()
-    gateway, context = build(clock=clock)
+    gateway, context = build(clock=clock, reading=reading(100.0))
     ask(context, "forward")
     gateway.tick(context)
     assert context.get("motion_command")["action"] == "forward"
@@ -279,7 +280,7 @@ def test_an_intent_that_is_not_refreshed_expires() -> None:
 def test_a_refreshed_intent_keeps_running() -> None:
     """Expiry must not stop a producer that is doing its job."""
     clock = Clock()
-    gateway, context = build(clock=clock)
+    gateway, context = build(clock=clock, reading=reading(100.0))
     for _ in range(5):
         ask(context, "forward")
         gateway.tick(context)
@@ -300,7 +301,7 @@ def test_a_displaced_intent_is_reported() -> None:
 
 def test_a_new_speed_is_a_new_command() -> None:
     """Dedupe on `(action, source)` alone dropped a genuine change of parameters."""
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     board = context.get("intent_board")
     board.publish("forward", Source.NAVIGATION, params={"speed": 100})
     gateway.tick(context)
@@ -334,7 +335,7 @@ def test_rest_mode_still_lets_the_system_move_the_dog() -> None:
 
 def test_manual_mode_leaves_autonomy_out() -> None:
     """A hand on the wheel: a client may drive, the FSM may not."""
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     context.set("runtime_mode", "manual")
     ask(context, "forward", Source.NAVIGATION)
     gateway.tick(context)
@@ -392,12 +393,19 @@ def test_obstacle_blocks_forward_but_not_backward() -> None:
     assert context.get("motion_command")["action"] == "backward"
 
 
-def test_an_invalid_reading_does_not_veto() -> None:
-    """A dead sensor must not pin the dog in place forever."""
+def test_an_invalid_reading_vetoes_forward_and_names_it() -> None:
+    """A dead front sensor refuses forward but still lets the dog retreat."""
     gateway, context = build(reading(3.0, valid=False), emergency_stop_cm=12.0)
     ask(context, "forward")
     gateway.tick(context)
-    assert context.get("motion_command")["action"] == "forward"
+    assert context.get("motion_command") is None
+    verdict = context.get("motion_verdict")
+    assert verdict["status"] == "refused"
+    assert verdict["veto"] == "obstacle"
+
+    ask(context, "backward")
+    gateway.tick(context)
+    assert context.get("motion_command")["action"] == "backward"
 
 
 def test_a_high_priority_command_is_still_vetoed_by_the_interlock() -> None:
@@ -417,7 +425,7 @@ def test_stop_is_never_vetoed() -> None:
 
 
 def test_tilt_latches_motion_until_cleared() -> None:
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     context.set("tilt_warning", {"pitch": 60.0, "roll": 0.0})
     ask(context, "forward")
     gateway.tick(context)

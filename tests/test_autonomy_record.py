@@ -172,7 +172,7 @@ def test_an_accepted_tick_and_a_refused_one_name_their_outcome() -> None:
 
 
 def test_the_state_snapshot_carries_the_status_and_the_autonomy_pair() -> None:
-    gateway, context = build()
+    gateway, context = build(reading=reading(100.0))
     context.set("autonomy_choice", {"mode": "play", "weight": 3.0})
     context.get("intent_board").publish("forward", Source.NAVIGATION)
     gateway.tick(context)

@@ -604,6 +604,15 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **An answering-but-invalid front sensor no longer authorises a blind walk** - `act/interlock.py`
+  applied the obstacle veto only when `distance_valid` was true, so an invalid or missing front
+  distance skipped the rule and allowed `forward`/`trot`; `hal/vendor.py::read()` stamps a fresh
+  timestamp even on an invalid read, so the watchdog's staleness check did not catch it either. The
+  forward family now requires a valid front distance (a non-positive value also refuses) with
+  `veto: "obstacle"` and an invalid-distance detail, while `backward` and the turns stay available.
+  `safety/sensor_health.py` flags a distance outside 2–400 cm, a jump over 500 cm/s between fresh
+  samples, and a distance or IMU tuple repeated across five fresh samples (stuck-at), as warnings on
+  the health badge. `tests/test_interlock.py` and `tests/test_sensor_health.py` pin the new rule.
 - **The navigator makes a single decision pass per tick, not two** - `navigation/obstacle_avoidance.py::tick`
   held two complete decision blocks, so every tick published two intents, the second shadowed the
   first, `_apply_grid_bias` never reached the emitted turn, and stuck and clear-path events counted

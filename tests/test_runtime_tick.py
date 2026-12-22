@@ -95,6 +95,7 @@ def test_the_loop_turns_an_intent_into_a_hal_call(headless) -> None:
     mask the very first action behind whatever the fixture already executed.
     """
     config, hal = headless
+    hal.set_distance(100.0)
     instance = HoundMindRuntime(config, build_modules(config, hal=hal))
     instance.start()
     try:

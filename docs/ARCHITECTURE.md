@@ -281,7 +281,7 @@ loaded by `kernel/actions.py`, and it selects which limits apply without ever ed
 | 4 | `non_motion` | Accepted here — `rgb`, `sound`, `speak`, `head`, `rpy`. A flat battery must not stop the dog saying the battery is flat. |
 | 5 | Tilt latch | Posture, expression and locomotion refused until a human clears it. Latched from a **valid** IMU only. |
 | 6 | Low voltage | The same three classes refused below `min_battery_v`, and only when the reading is valid. With `settings.movement.sag_margin_v` set (`0` by default, so nothing changes until it is), the lowest reading of the last 2 s is judged against `min_battery_v + sag_margin_v` instead and refused as `veto: "sag"` — the loaded rail, which is what #389 measured. |
-| 7 | Obstacle veto | `locomotion`, **forward family** only: the last **valid** distance ≤ `emergency_stop_cm`. |
+| 7 | Obstacle veto | `locomotion`, **forward family** only: an invalid or absent front distance, or a valid distance ≤ `emergency_stop_cm`. Blind is refused as an obstacle; the detail names the invalid reading. |
 | 8 | Speed clamp | `speed` clamped to `max_speed`; the clamp is logged once per session. |
 
 `forward`, `backward`, `turn_left`, `turn_right` and `trot` are `locomotion` in every repertoire.
@@ -293,7 +293,8 @@ corner.
 
 Every veto returns `accepted: false` **with a reason string**, and emits an event. A silent refusal is
 a bug — the operator would have no way to learn why the dog did not move. The obstacle and tilt checks
-read the validity flags, so a broken sensor can neither veto motion forever nor authorise it.
+read the validity flags: a broken front sensor cannot authorise a blind forward run, and refusing
+only the forward family leaves retreat and the turns available so it cannot pin the dog in a corner.
 
 The mode policy (`MODE_ALLOWED_SOURCES`, `kernel/commands.py:81`) is a separate, earlier gate: it
 decides *which producer may ask* in the current mode, and the interlock decides whether the winner's

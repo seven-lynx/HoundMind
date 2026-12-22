@@ -93,12 +93,38 @@ def test_backward_is_allowed_at_the_emergency_distance() -> None:
     assert verdict.accepted is True
 
 
-def test_invalid_distance_never_vetoes() -> None:
-    """A dead sensor must not pin the dog in place, and must not authorise a blind run."""
+@pytest.mark.parametrize("action", ["forward", "trot"])
+def test_invalid_distance_refuses_the_forward_family(action: str) -> None:
+    """A dead sensor must not pin the dog in place, and must not authorise a blind run.
+
+    Forward is refused while the front sensor answers invalid or not at all; the reason is the
+    obstacle veto, and it names the invalid distance rather than a measured obstacle.
+    """
     interlock, clock, dog = make()
     dog.set_distance(None)
-    verdict = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+    verdict = interlock.evaluate(Command(action, issued_at=clock()), dog.read())
+    assert verdict.accepted is False
+    assert verdict.veto == "obstacle"
+    assert "invalid" in (verdict.detail or "")
+
+
+@pytest.mark.parametrize("action", ["backward", "turn_left", "turn_right"])
+def test_invalid_distance_still_allows_retreat_and_turns(action: str) -> None:
+    """A dead front sensor removes forward only; retreat and the turns still leave the spot."""
+    interlock, clock, dog = make()
+    dog.set_distance(None)
+    verdict = interlock.evaluate(Command(action, issued_at=clock()), dog.read())
     assert verdict.accepted is True
+
+
+@pytest.mark.parametrize("distance", [0.0, -5.0])
+def test_a_non_positive_distance_is_not_a_clearance(distance: float) -> None:
+    interlock, clock, dog = make()
+    dog.set_distance(distance)
+    verdict = interlock.evaluate(Command("forward", issued_at=clock()), dog.read())
+    assert verdict.accepted is False
+    assert verdict.veto == "obstacle"
+    assert "out of range" in (verdict.detail or "")
 
 
 def test_forward_is_allowed_past_the_emergency_distance() -> None:
