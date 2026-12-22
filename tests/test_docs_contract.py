@@ -25,6 +25,7 @@ SETTINGS = REPO_ROOT / "config" / "settings.jsonc"
 SCHEMA = REPO_ROOT / "src" / "houndmind_ai" / "kernel" / "config_schema.py"
 ARCHITECTURE = DOCS / "ARCHITECTURE.md"
 TOOLS = REPO_ROOT / "src" / "tools"
+TOOLS_PAGE = DOCS / "TOOLS.md"
 WEB = REPO_ROOT / "src" / "houndmind_ai" / "services" / "web"
 PACKAGES = REPO_ROOT / "src" / "houndmind_ai"
 
@@ -35,6 +36,7 @@ FENCE = re.compile(r"^\s*```+(.*)$")
 LOCAL_ONLY = re.compile(r"`(?:\.clinerules|\.houndmind-local|\.github/skills)/")
 SETTING = re.compile(r"`settings\.([a-z0-9_]+)\.([a-z0-9_.]+)`")
 REMOVED_WORDS = ("removed", "gone", "deleted", "no longer")
+TOOL_SECTION = re.compile(r"^## \d+\. `([a-z0-9_]+)`\s*$", re.MULTILINE)
 
 
 def pages() -> list[Path]:
@@ -247,4 +249,22 @@ def test_cited_settings_keys_exist() -> None:
                     continue
                 problems.append(f"{label(page)}:{index + 1} settings.{section}.{rest}")
     assert not problems, f"settings key that exists nowhere: {problems}"
+
+
+def test_every_tool_has_a_section_in_the_tools_page() -> None:
+    """`docs/TOOLS.md` calls itself the catalogue, so a tool with no section is a tool nobody finds.
+
+    The page drifted while every other gate stayed green: `validate_routines` shipped in `84b8540`
+    (#427) and the soak harness in `ebe64e0`/`ffec819` (#434, #435) with no row and no section, and
+    `tests/test_the_architecture_listing_names_every_shipped_file` guards `docs/ARCHITECTURE.md` §2
+    only. This is the same eye for the page an operator actually opens, and it holds the Contents
+    list to the sections so a new section is reachable by anchor as well.
+    """
+    text = TOOLS_PAGE.read_text(encoding="utf-8")
+    sections = TOOL_SECTION.findall(text)
+    tools = sorted(path.stem for path in TOOLS.glob("*.py") if path.stem != "__init__")
+    missing = [name for name in tools if name not in sections]
+    assert missing == [], f"src/tools/ entries with no section in docs/TOOLS.md: {missing}"
+    unlisted = [name for name in sections if f"[`{name}`]" not in text]
+    assert unlisted == [], f"a section with no row in the Contents list: {unlisted}"
 

@@ -45,11 +45,22 @@ cannot make, and each has a home:
 |---|---|
 | Anything that touches the servo bus, an I2C sensor, the camera or the speaker | `docs/HARDWARE_TEST.md`, or a `src/tools/` command run by a person |
 | That a start is **motionless** | `python -m houndmind_ai --dry-run` on the device (it builds the registry and ticks nothing) |
-| Wall-clock behaviour: loop rate, tick budget, latency, a 30-minute soak | `tools/bench_tick.py`, `docs/LOGGING.md` and the bench logs — a CI number is a floor, not the device's |
+| Wall-clock behaviour: loop rate, tick budget, latency, a 30-minute soak | `tools/bench_tick.py`, `tools/soak_run.py`, `docs/LOGGING.md` and the bench logs — a CI number is a floor, not the device's |
 | That `systemd`, the installer or a reboot behaves | `packaging/systemd/`, `tools/installer_verify.py`, and the device session that owns the row |
 
 The workstation interpreter is **not** evidence either: `pyproject.toml` supports `>=3.11,<3.14`, so
 a pass on a 3.14 venv is tooling evidence. Say which interpreter produced a number.
+
+The offline half of that wall-clock row has a command: `PYTHONPATH=src python -m tools.soak_run
+--ticks 2000 --json` boots the real registry on `FakeDogHAL`, applies the built-in stimulus timeline,
+and reports per-module tick p50/p95/max, restarts, and four counters read after every tick — a motion
+command without a verdict past its deadman, a verdict while the tilt latch was held, an expired intent
+still on the board, and a restart the script did not cause. All four read zero on the shipped config,
+and a deliberately broken fixture makes each one nonzero, so the report is a measurement of the
+assembled loop rather than a promise. What it cannot prove is the device's half: the real HAL's cost,
+the servo current draw, whether the pack's rail sags under load (the `sag` veto has only a fake rail to
+judge), and the 30-minute supervised soak — those stay the owner's run in
+[`HARDWARE_TEST.md`](HARDWARE_TEST.md).
 
 **Coverage** is measured, not gated: CI prints `--cov=houndmind_ai --cov-report=term` and the last
 measured total was **82 %** (13,885 statements, 2,516 missed, Python 3.14.5). There is deliberately no

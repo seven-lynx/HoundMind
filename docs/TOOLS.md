@@ -34,6 +34,8 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 23. [`validate_phrases`](#23-validate_phrases)
 24. [`validate_config`](#24-validate_config)
 25. [`validate_calibration`](#25-validate_calibration)
+26. [`soak_run`](#26-soak_run)
+27. [`validate_routines`](#27-validate_routines)
 
 ---
 
@@ -64,6 +66,8 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | Does every spoken phrase reach an action? | `validate_phrases` |
 | Would this settings file start the runtime? | `validate_config` |
 | Is the saved servo trim consistent with the twelve channels? | `validate_calibration` |
+| Does the loop survive two thousand ticks of nothing going wrong? | `soak_run` |
+| Will these routine files load, or will the dog ignore them at boot? | `validate_routines` |
 
 ## 2. Motion risk
 
@@ -73,7 +77,8 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | `hardware_checkup` | **yes, unless `--skip-motion`** |
 | `smoke_test` | **yes, only with `--include-motion`** |
 | `step_calibrate` | **yes, unless `--fake`** — it walks toward a wall by design. `--confirm-clearance` is mandatory, `--stop-at` defaults to 45 cm, and every step passes the runtime's interlock |
-| `camera_check`, `list_audio_devices`, `imu_calibrate`, `audio_check`, `collect_support_bundle`, `replay_decisions`, `download_opencv_models`, `validate_rtabmap_adapter`, `validate_phrases`, `validate_calibration`, `validate_config`, `bench_tick`, `map_inspect`, `place_match` | no |
+| `camera_check`, `list_audio_devices`, `imu_calibrate`, `audio_check`, `collect_support_bundle`, `replay_decisions`, `download_opencv_models`, `validate_rtabmap_adapter`, `validate_phrases`, `validate_calibration`, `validate_config`, `validate_routines`, `bench_tick`, `map_inspect`, `place_match` | no |
+| `soak_run` | no — a fake dog by construction: there is no `--hal` flag, and `api` is switched off before the registry starts, so it cannot bind a port or fight a service |
 | `camera_record`, `slam_replay` | no — both switch every motion-capable module off. `camera_record` needs the camera, never the legs; `slam_replay --host` runs a clip through the loop, not through the servos |
 | `calibrate_servos` | **yes, with `--interactive`** — every keypress re-poses as it saves. Without that flag it only reads and saves: a legs write lands on the pose the dog already holds (#263) |
 | `servo_level` | **yes, only with `--apply`** — it nudges each of the eight leg joints twice per pass |
@@ -850,4 +855,97 @@ Exit `0` the trim is consistent or the file is absent, `1` at least one finding,
 load or the file could not be read. A relative `persist_path` is resolved against the repository root, the
 way both readers resolve it, so the answer does not depend on where you run it from. The file is read,
 never written: repairing a trim is a measurement, and nothing here can move a joint.
+
+## 26. `soak_run`
+
+Ticks the runtime's own registry on a fake dog and answers one question: over two thousand ticks in
+which nothing goes wrong, did anything restart, overrun its budget, or issue motion it should not
+have? `tests/` proves units in isolation and `bench_tick` ranks cost, but neither ticks the assembled
+loop long enough to watch a counter move — which is the evidence #26 asks for before `sensor_health`,
+`safety`, `balance` and `health` can be switched on.
+
+```bash
+python -m tools.soak_run
+python -m tools.soak_run --ticks 5000 --warmup 100
+python -m tools.soak_run --script soak-disconnect.json --json
+```
+
+| Flag | Meaning |
+|---|---|
+| `--config PATH` | settings file other than `config/settings.jsonc` |
+| `--ticks N` | measured ticks (default 2000) |
+| `--warmup N` | unmeasured ticks first, so a first scan or a lazy import lands outside the window (default 30) |
+| `--script NAME\|PATH` | stimulus timeline: `default`, or a JSON file (below) |
+| `--json` | one JSON object instead of the tables |
+
+It builds `main.build_registry` — the same registrations the runtime uses, 37 of them on the shipped
+config — with `api` switched off first, so a soak cannot fail on `address in use` while a service is
+up. **Nothing can move and nothing can listen:** there is no `--hal` flag, and the only writer a
+timeline gets is `FakeDogHAL`'s own setters.
+
+The stimulus is declarative, applied before the tick it names so every module judges the new
+readings:
+
+```json
+{"name": "sag", "events": [
+  {"tick": 30, "distance": 40.0},
+  {"tick": 60, "battery": 7.4},
+  {"tick": 90, "mode": "manual"}
+]}
+```
+
+`distance`, `battery`, `touch`, `sound`, `imu` (2 numbers), `acc` and `gyro` (3) go to the fake's
+setters; `mode` writes `runtime_mode`, the key the gateway judges against. A `null` reading is an
+event too — it is how a sensor that did not answer is soaked. An unknown field, a wrong shape or a
+bad mode is a refused script at load, not a quiet dog.
+
+Four counters are read after every measured tick, and all four read zero on a clean run: a motion
+command with no verdict past its deadman, an accepted motion verdict while the tilt latch was already
+set, an intent still on the board past its hold window, and a restart the timeline never asked for.
+A nonzero reading on a clean run is the finding. The loaded-rail veto (`movement.sag_margin_v`,
+`veto: "sag"`) is not one of those counters and the report carries no veto tally: a refusal the
+interlock correctly issues is not an invariant violation. The shipped margin is `0.0` (the rule is
+off) and the built-in timeline dips only to 7.8 V against a 7.6 V floor, so a clean soak reports the
+same four zeros with or without the veto.
+
+The report leads with `tick_p50_ms` / `tick_p95_ms` / `tick_max_ms` against `budget_ms` (one tick at
+`loop.tick_hz`), then one row per module ranked by p95, its sample count and its overruns, then the
+roster (`registered`, `started`, `disabled`), the restart names, the script's applied-event count and
+an `invariants` block. Per-module rows are module code cost against an instantly-returning fake: they
+rank modules and cannot predict the dog.
+
+What it does not prove: the real HAL's cost, the servo current draw, or anything about the rail under
+load — including whether the `sag` veto would fire on the real pack. Those need the supervised
+30-minute run on the Pi with the safety stack enabled one module at a time — the owner's run, and
+what #26 keeps open.
+
+Exit `0` a report was produced, `1` no module produced a timing, `2` a flag, the script or the config
+was refused.
+
+## 27. `validate_routines`
+
+Loads a routines directory the way the runtime does, without starting it. A routine the loader refuses
+is quarantined and the dog boots anyway — right at boot, and a poor way to find a typo (#408).
+
+```bash
+python -m tools.validate_routines
+python -m tools.validate_routines --dir ~/.houndmind/routines
+python -m tools.validate_routines --config bench-settings.jsonc --dir ./my-routines
+```
+
+| Flag | Meaning |
+|---|---|
+| `--dir PATH` | directory to check; default is `routines_dir(settings)`, the one the runtime reads |
+| `--config PATH` | settings file other than `config/settings.jsonc`, for the repertoire a routine's steps are judged against |
+
+It runs `kernel/routine_store.py::RoutineStore.load` — the loader itself, with the repertoire the
+config implies — rather than a second validator, because the quarantine rule and the repertoire the
+runtime actually uses are what make the answer true, and a copy of them would be a second opinion that
+can disagree.
+
+One line per file: `ok <id>`, or `refused <file>: <problem path>: <message>`, then a counts line. A
+directory with no routine files says so and exits `0`, because an empty directory is not a defect.
+
+Exit `0` every file loaded, `1` at least one was refused, `2` the directory does not exist or the
+config would not load. Read-only: nothing is written and nothing moves.
 
