@@ -407,6 +407,85 @@ def test_a_name_that_slugs_alike_is_one_person_and_one_forget(tmp_path) -> None:
     asyncio.run(scenario())
 
 
+def test_clearing_the_roster_route_removes_everyone_in_one_call(tmp_path) -> None:
+    """#431: one admin call empties the store and the roster, and reports who was removed."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path, names=("Alex", "Sam"))
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await response.json()
+
+            assert response.status == 200
+            assert body == {
+                "removed": [
+                    {"id": "alex", "name": "Alex"},
+                    {"id": "sam", "name": "Sam"},
+                ],
+                "path": str(tmp_path / "face_references.json"),
+            }
+            assert names_on_disk(tmp_path / "face_references.json") == []
+            roster = await (await client.get(f"{API_PREFIX}/people", headers=auth(plane))).json()
+            assert roster["people"] == []
+
+    asyncio.run(scenario())
+
+
+def test_a_second_bulk_delete_is_a_404(tmp_path) -> None:
+    """The empty roster answers the same not-found rule a second single delete follows."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path, names=("Alex",))
+        async with TestClient(TestServer(create_app(plane))) as client:
+            first = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            second = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await second.json()
+
+            assert first.status == 200
+            assert second.status == 404
+            assert body["error"] == "not_found"
+
+    asyncio.run(scenario())
+
+
+def test_bulk_delete_is_a_503_when_identity_is_not_running(tmp_path) -> None:
+    """A write cannot say "removed" about a module that is not there."""
+
+    async def scenario() -> None:
+        plane = plane_for(
+            tmp_path,
+            status=module_status(
+                disabled_reason="identity is disabled; enable modules.face_recognition"
+            ),
+        )
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.delete(f"{API_PREFIX}/people", headers=auth(plane))
+            body = await response.json()
+
+            assert response.status == 503
+            assert body["error"] == "unavailable"
+            assert "modules.face_recognition" in body["detail"]
+
+    asyncio.run(scenario())
+
+
+def test_a_paired_client_cannot_clear_the_roster(tmp_path) -> None:
+    """A bulk clear is `admin`: a `move` token cannot wipe the biometric store."""
+
+    async def scenario() -> None:
+        plane, _ = identity_plane(tmp_path)
+        client_token, _ = plane.authorizer.issue_client_token("Pixel 8")
+        async with TestClient(TestServer(create_app(plane))) as client:
+            refused = await client.delete(
+                f"{API_PREFIX}/people", headers={"Authorization": f"Bearer {client_token}"}
+            )
+
+            assert refused.status == 403
+            assert names_on_disk(tmp_path / "face_references.json") == ["Alex", "Sam"]
+
+    asyncio.run(scenario())
+
+
 class FakeRecognizer:
     """Enough of `cv2.face.LBPHFaceRecognizer` to prove which object the module ends up holding."""
 
@@ -498,6 +577,55 @@ def test_an_unknown_person_is_not_an_error_and_writes_nothing(tmp_path) -> None:
 
     assert module.forget("nobody", context) is None
     assert (tmp_path / "dataset" / "Alex" / "1.png").read_bytes() == before
+
+
+def test_clearing_the_roster_empties_the_store_and_the_roster(tmp_path) -> None:
+    """#431: one call removes every person, and reports the roster it removed."""
+    plane, module = identity_plane(tmp_path, names=("Alex Kim", "Alex  Kim", "Sam"))
+    admin = plane.context.get("identity_admin")
+
+    removed = admin.clear()
+
+    assert removed == [
+        {"id": "alex_kim", "name": "Alex Kim"},
+        {"id": "sam", "name": "Sam"},
+    ]
+    assert names_on_disk(tmp_path / "face_references.json") == []
+    assert module._known_names == []
+    assert published(plane.context)["people"] == []
+
+
+def test_clearing_an_empty_roster_returns_nothing_and_writes_nothing(tmp_path) -> None:
+    """An empty roster is a no-op, not a rewrite of the file behind it."""
+    plane, _ = identity_plane(tmp_path, names=())
+    admin = plane.context.get("identity_admin")
+    path = tmp_path / "face_references.json"
+    before = path.read_bytes()
+
+    assert admin.clear() == []
+    assert path.read_bytes() == before
+    assert published(plane.context)["people"] == []
+
+
+def test_clearing_an_opencv_roster_removes_the_dataset_and_retires_the_model(tmp_path) -> None:
+    """The bulk clear matches forgetting the last person: images, model, map and recognizer go."""
+    module = opencv_module(tmp_path, people=("Alex", "Sam"))
+    context = DummyContext()
+    module._publish_roster(context)
+    old_recognizer = module._recognizer
+
+    removed = module.clear(context)
+
+    assert removed == [{"id": "alex", "name": "Alex"}, {"id": "sam", "name": "Sam"}]
+    assert not (tmp_path / "dataset" / "Alex").exists()
+    assert not (tmp_path / "dataset" / "Sam").exists()
+    assert not module._model_path.exists()
+    assert json.loads(module._label_map_path.read_text(encoding="utf-8")) == {}
+    assert module._label_map == {}
+    assert module._recognizer is not old_recognizer
+    assert isinstance(module._recognizer, FakeRecognizer)
+    assert not module._recognizer.trained
+    assert published(context)["people"] == []
 
 
 def test_a_configured_path_expands_home() -> None:

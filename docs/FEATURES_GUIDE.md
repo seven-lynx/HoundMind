@@ -1294,6 +1294,8 @@ inside the install tree; that directory is left untouched and is not read any mo
 The id is the slug of the name, and the call removes the embeddings, the reference images and the
 trained model rather than just the name: a model trained on images you deleted still recognises the
 person. The last person to go leaves LBPH untrained — faces are still detected, nobody is named.
+`DELETE /api/v1/people` (`admin` scope) forgets everyone in one call and answers `404` when the
+roster is already empty (#431).
 
 **Disable:** `modules.face_recognition.enabled = false`
 
@@ -1513,7 +1515,7 @@ as specified in `docs/CONTROL_API.md`:
 | Telemetry stream | `GET /api/v1/events` (WebSocket) | token in the `hello` frame; `hello.logs` adds droppable live log lines (`admin`) |
 | Camera | `GET /api/v1/camera/stream`, `/camera/snapshot` | `state:read` (`?ticket=`) |
 | Places | `GET`/`POST`/`DELETE`/`PATCH /api/v1/places[/{id}]`, `POST /places/{id}/go` | `state:read` / `config` / `move` |
-| People | `GET /api/v1/people`, `DELETE /api/v1/people/{id}` | `admin` — ids and names only, never an embedding |
+| People | `GET`/`DELETE /api/v1/people`, `DELETE /api/v1/people/{id}` | `admin` — ids and names only, never an embedding |
 | Motion | `POST /api/v1/command`, `/stop`, `/mode` | `move` |
 | Config | `GET`/`PATCH /api/v1/config` (live keys persist into `settings.jsonc`), `GET /api/v1/calibration`, `POST /calibration/run` | `config` |
 | History | `GET /api/v1/history` | `state:read` |

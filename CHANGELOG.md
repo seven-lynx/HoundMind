@@ -10,6 +10,10 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Forget the whole face roster in one admin call** — `DELETE /api/v1/people` clears every enrolled
+  person in one locked pass through the identity store rather than a loop of single deletes that could
+  fail halfway, answers `{removed: [...], path}` with the people it cleared, and is `404` when the
+  roster is already empty (#431). A `move` token is refused; the route is `admin` like the read.
 - **A battery veto that reads the rail under load, not the idle voltage at rest** — a pack can hold
   7.70 V standing still and fall to 7.58 V the moment the servos draw, which is above the 6.4 V floor
   and above the shipped 7.6 V, so a reading-in-hand veto never fires and the dog walks on a rail that

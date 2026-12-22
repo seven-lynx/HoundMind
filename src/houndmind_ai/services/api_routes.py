@@ -53,6 +53,7 @@ from houndmind_ai.services.api_map import (
     _map_save,
 )
 from houndmind_ai.services.api_people import (
+    _people_clear,
     _people_delete,
     _people_enroll,
     _people_list,
@@ -143,6 +144,7 @@ ROUTES: tuple[tuple[str, str, str | None, Any], ...] = (
     ("POST", "/places", "config", _places_create),
     ("DELETE", "/places/{id}", "config", _place_delete),
     ("PATCH", "/places/{id}", "config", _place_update),
+    ("DELETE", "/people", "admin", _people_clear),
     ("DELETE", "/people/{id}", "admin", _people_delete),
     ("POST", "/places/{id}/go", "move", _place_go),
     ("POST", "/places/teach", "config", _places_teach),

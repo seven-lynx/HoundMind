@@ -132,7 +132,7 @@ because rotating the device token is an operator decision, not a client one.
 | `state:read` | `GET /state`, `/modules`, `/events` (WS), `/camera/*`, `/history` |
 | `move` | `POST /command`, `POST /stop`, `POST /mode` |
 | `config` | `GET`/`PATCH /config`, `GET /calibration`, `POST /calibration/run` |
-| `admin` | `POST /pair/open`, `GET`/`POST /people`, `DELETE /people/{id}`, `GET /logs`, `GET /support-bundle` — device token only |
+| `admin` | `POST /pair/open`, `GET`/`POST`/`DELETE /people`, `DELETE /people/{id}`, `GET /logs`, `GET /support-bundle` — device token only |
 
 Header: `Authorization: Bearer <token>`. The two camera routes also accept `?ticket=<ticket>` because an
 `<img>` tag cannot set a header: mint one with `POST /api/v1/camera/ticket` (`state:read`), it is valid
@@ -168,6 +168,7 @@ what stops the guard from looking redundant (`#39`).
 | `GET` | `/api/v1/places` | `state:read` | every place the file holds (each with `has_view` and, when the views file has one, its 32x24 thumbnail as base64), the entries it refused, and the walk in progress ([§8](#8-places)) |
 | `GET` | `/api/v1/people` | `admin` | enrolled people: ids and names only, never an embedding ([§9](#9-people)) |
 | `POST` | `/api/v1/people` | `admin` | teach one face: `202` with the handle to poll; a refusal lands in `last_enroll` ([§9](#9-people)) |
+| `DELETE` | `/api/v1/people` | `admin` | forget everyone in one call: clears the roster and every reference face atomically; `200 {removed: [...], path}`, `404` when already empty ([§9](#9-people)) |
 | `DELETE` | `/api/v1/people/{id}` | `admin` | forget one person: the embedding and every reference face go, not just the name ([§9](#9-people)) |
 | `GET` | `/api/v1/decisions?limit=50` | `state:read` | the last N decision records, oldest first ([§4](#4-state-snapshot)); 503 when the feed is not running |
 | `GET` | `/api/v1/events` | token in `hello` frame | WebSocket telemetry + event stream ([§5](#5-websocket)) |
@@ -1009,6 +1010,7 @@ publishes the roster; this route reports it and nothing else.
 |---|---|---|
 | `GET /api/v1/people` | `admin` | `{identity, path, people, last_enroll}` |
 | `POST /api/v1/people` | `admin` | `202 {id, name, status}` · `400` · `503` |
+| `DELETE /api/v1/people` | `admin` | `{removed: [{id, name}, ...], path}` · `404` · `503` |
 | `DELETE /api/v1/people/{id}` | `admin` | `{removed: {id, name}, path}` · `404` · `503` |
 
 ```jsonc
@@ -1109,6 +1111,24 @@ feature, not a claim this route can honour today.
 nothing else: the command it writes (`face_recognition_command`) is the one
 [§20](FEATURES_GUIDE.md#20-face-recognition-pi4) of `docs/FEATURES_GUIDE.md` documents, so a routine
 step or a tool can enrol with no API involved.
+
+### Forgetting everyone
+
+```http
+DELETE /api/v1/people
+→ 200 {"removed": [{"id": "alex_kim", "name": "Alex Kim"}], "path": "/home/pi/.houndmind/face/face_references.json"}
+```
+
+Admin scope. One call clears the whole roster in a single locked pass through the identity store
+(#431), rather than a loop of N single deletes that could fail halfway and leave the store
+half-cleared. The answer lists every person removed, in the same id order `GET /api/v1/people`
+showed, and `path` names the file the identities were kept in. What goes is what the single delete
+takes: the embeddings or dataset images, and the trained model is retired when the roster empties.
+
+- **`404` when the roster is already empty** — the [§7](#7-versioning-and-compatibility) rule the single delete follows: a client
+  retrying learns there was nothing to clear, never a silent success.
+- **`503`** when no identity module is running, with the same `detail` the read route puts in
+  `identity.reason`.
 
 ---
 
