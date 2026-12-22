@@ -126,6 +126,12 @@ because the gateway asks the interlock once per tick while a gait runs, so that 
 under load rather than the idle value; a dip that is over stops vetoing, and an idle dog starts from
 nothing. Like the floor it can only tighten the envelope, and the loader caps it at `1.0` V.
 
+**Actuator recovery:** a servo write that raises stops the action queue, pulses the HAT's MCU reset
+line (`robot_hat.device.reset_mcu()` on MCURST/GPIO 5) and logs `Motor action failed ... resetting the
+servo HAT MCU`, then disables `hal_motors` for the session. A `stop` command and the hardware
+emergency stop reset the MCU after halting motion. On an unhandled exception or a failed required
+start the runtime still runs its reverse-order shutdown and closes the HAL, which lies the dog down.
+
 **Disable:** `modules.hal_motors.enabled = false`
 
 ---

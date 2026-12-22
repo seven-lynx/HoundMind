@@ -67,6 +67,7 @@ does not answer it, the last column names the document that will.
 | `409` with `veto: "low_voltage"` | the battery is below the floor | charge it — a sagging battery under load is how a servo cooks |
 | `409` with `veto: "sag"` | `movement.sag_margin_v` is set and the pack dipped under load inside the last two seconds, though it reads fine at rest | charge it, or lower `sag_margin_v` toward `0` if the margin is stricter than this pack needs |
 | commands accepted, nothing moves | `hal_motors` or `motion_gateway` is disabled | check both under `modules` in `config/settings.jsonc` |
+| the log says `Motor action failed ... resetting the servo HAT MCU` | a servo write raised (an interrupted I2C transfer or a wedged HAT MCU); the runtime stopped motion, pulsed MCURST and disabled `hal_motors` | check the HAT is seated and the I2C bus responds, then restart the service |
 | servos jitter or buzz | speed too high for the load, or offsets were overwritten | lower `speed`, reduce `steps`, verify the offsets (`docs/HOUNDMIND_PROGRAMMING_GUIDE.md` [§9](HOUNDMIND_PROGRAMMING_GUIDE.md#9-calibration-workflow)) |
 | a routine stops halfway with `state: refused` | a step was vetoed and the run ended rather than skipping it | `veto` names the reason (`docs/ROUTINES.md` [§"How it plays"](ROUTINES.md#how-it-plays)) |
 

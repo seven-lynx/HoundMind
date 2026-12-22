@@ -363,11 +363,18 @@ recommends.
 - `kernel/supervisor.py` restarts resources with exponential backoff and a cap. A watchdog must never
   emit a *motion* recovery that puts the dog in a pose nobody asked for; the safe recovery from any
   fault is **stop the actuators and report**, not "lie down".
+- A failed servo write stops the queue and pulses the HAT's MCU reset line (`reset_mcu()`, MCURST on
+  GPIO 5), because an interrupted I2C transfer can wedge the controller that keeps generating PWM.
+  A `stop` command and the hardware emergency stop also reset after halting. The runtime closes the
+  HAL even when a required module fails to start or an unhandled exception ends the run, so the
+  vendor close path (which lies the dog down) still runs; modules stop in reverse start order so the
+  motor worker is down before the HAL closes.
 
 ### 8.1 A process restart resumes the runtime, never the motion
 
 `systemd` owns the process (`packaging/systemd/houndmind.service`): SIGTERM ends the loop on a tick
-boundary and closes the HAL (#212), `Restart=on-failure` brings a crashed run back, and three failed
+boundary and closes the HAL (#212); an unhandled failure or a failed required start unwinds through
+the same `finally` shutdown path, `Restart=on-failure` brings a crashed run back, and three failed
 starts in a minute stop the unit rather than loop it. What comes back after a reboot is the module
 set, the control plane and the sensors.
 

@@ -145,7 +145,9 @@ class HoundMindRuntime:
                 module.disable(str(exc))
 
     def stop(self) -> None:
-        for module in self.modules:
+        # Reverse start order so producers and the motor worker stop before the HAL closes and
+        # lies the dog down. An unhandled failure runs this through the loop's finally too.
+        for module in reversed(self.modules):
             if module.status.started:
                 try:
                     module.stop(self.context)
@@ -275,7 +277,6 @@ class HoundMindRuntime:
             restore_signals()
 
     def _run_loop(self) -> None:
-        self.start()
         loop_hz = max(1, self.config.loop.tick_hz)
         delay = 1.0 / loop_hz
         cycles = 0
@@ -283,6 +284,9 @@ class HoundMindRuntime:
         ema_tick_s: float | None = None
         ema_interval_s: float | None = None
         try:
+            # Inside the try: a required module that fails to start must still unwind through
+            # `stop()`, or a HAL opened earlier keeps its servo threads and the last PWM.
+            self.start()
             while not self._stop_requested:
                 start = time.time()
                 self.context.set("tick_ts", start)

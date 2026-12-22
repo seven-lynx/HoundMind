@@ -604,6 +604,15 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **A failed servo write or stop now resets the wedged HAT MCU, and shutdown still lies the dog
+  down** - the SunFounder HAT keeps generating PWM from its registers, so an interrupted transfer
+  can wedge the controller until `robot_hat.device.reset_mcu()` pulses MCURST (GPIO 5); no code in
+  `src/` called it. `DogHAL` now carries `reset_mcu()`; `PidogHAL` pulses the vendor line and logs
+  it, and `FakeDogHAL` records the call. `MotorModule` stops the queue and resets on a failed write
+  (tick or worker), after a `stop` command, and on the hardware emergency stop. The runtime starts
+  the loop inside its `finally`, stops modules in reverse start order, and closes the HAL even on a
+  failed required start or an unhandled exception, so the vendor close path (which lies the dog
+  down) still runs. `tests/test_actuator_recovery.py` pins the recovery and shutdown paths.
 - **An answering-but-invalid front sensor no longer authorises a blind walk** - `act/interlock.py`
   applied the obstacle veto only when `distance_valid` was true, so an invalid or missing front
   distance skipped the rule and allowed `forward`/`trot`; `hal/vendor.py::read()` stamps a fresh
