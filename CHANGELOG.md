@@ -37,7 +37,7 @@ Current Release: v2026.11.16
 - **The saved servo trim can be checked without booting the dog** — `calibration/workflow.py` writes
   `data/calibration.json` and `hal/motors.py` applies it at boot inside an `except Exception` that logs at
   debug, so a payload of the wrong shape and an uncalibrated dog looked exactly alike: the dog stood
-  crooked and nothing said why (#258, #259). `python -m tools.validate_calibration` reads the key that
+  crooked and nothing said why. `python -m tools.validate_calibration` reads the key that
   reader reads, `last_result.servo_zero_offsets`, and compares it with the twelve channels in
   `hal/iface.py` — an offset beyond the vendor's ±20° (the clamp the HAL applies itself), a channel name
   the HAL does not know and a value that is not a number are errors, while a missing file, a short map
@@ -83,7 +83,7 @@ Current Release: v2026.11.16
 - **The voice phrase map can be checked without saying anything** — a phrase whose target nothing can
   execute was silent by construction: `optional/voice.py` sets `behavior_override`, the interlock
   refuses the name as unclassified, and the only way to find it was to say the word and watch the dog
-  not move (#258, #321). `python -m tools.validate_phrases` reads the config the runtime reads, builds
+  not move (#321). `python -m tools.validate_phrases` reads the config the runtime reads, builds
   the same repertoire, and judges each value by the runtime's own rule — one alias hop, raw
   pass-through, `turn left` canonicalised to `turn_left` — reporting a dead target, a dead alias and an
   alias cycle as errors and a shadowed key as a warning that leaves the exit code alone. `--json` lists
