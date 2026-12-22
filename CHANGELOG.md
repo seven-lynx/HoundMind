@@ -10,6 +10,16 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **Autonomy's explore mode stops at a distance or time bound** - an install with
+  `behavior.autonomy_enabled: true` could have the dog walk off exploring forever: `explore` drew
+  `explore_action` (`forward`) with no limit, though `odometry.travelled_cm` and the loop clock
+  both existed (#270). `behavior.explore.max_distance_cm` and `behavior.explore.max_time_s` bound
+  the mode, both shipping `0` so an existing config explores as before. Distance is the delta in
+  `odometry.travelled_cm` between explore ticks - an absent reading is never zero - and elapsed
+  time counts walking ticks only. Reaching a bound flips the mode to `rest`, latches the envelope
+  with `explore_envelope.bound` naming `distance` or `time`, logs why, and `/state` carries the
+  counters as `explore` so a client can read how far it got. The latch survives a mode change; an
+  explicit `stop` clears it.
 - **Forget the whole face roster in one admin call** — `DELETE /api/v1/people` clears every enrolled
   person in one locked pass through the identity store rather than a loop of single deletes that could
   fail halfway, answers `{removed: [...], path}` with the people it cleared, and is `404` when the

@@ -756,6 +756,15 @@ filled by one **recency-weighted draw** — not by `random.choice`, and no longe
   `personality` multiplies those weights (`curiosity` → `explore`, `sociability` → `interact`,
   `activity` → `patrol`/`play`). Modes are registered as `<mode>_behavior`; the translation happens in
   one place, `BehaviorRegistry.pick_mode`.
+- **Explore envelope.** `behavior.explore.max_distance_cm` and `behavior.explore.max_time_s`
+  (both ship `0` = unbounded) bound how far and how long the autonomy `explore` mode may run.
+  Distance is the delta in `odometry.travelled_cm` between consecutive explore ticks, and the
+  clock counts walking ticks only - an absent odometry reading is a missing baseline, never zero.
+  Reaching either bound flips the mode to `rest`, latches the envelope (`state.explore.latched`
+  with `bound` naming `distance` or `time`) and logs why. The latch survives a runtime-mode
+  change; an explicit `stop` clears it. `0` on both reproduces the old unbounded explore. This is
+  the envelope, not `behavior.action_sets.explore`, which is the set of actions the mode draws
+  from.
 - **Energy.** When an `energy_level` reading exists (from `settings.energy`, which ships off), a
   reading below `behavior.energy_bias_start` (ships `0.5`)
   lets the `rest` actions join the `idle` pool and outrank it, saturating at
