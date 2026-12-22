@@ -586,6 +586,13 @@ Current Release: v2026.11.16
 
 ### Fixed
 
+- **The navigator makes a single decision pass per tick, not two** - `navigation/obstacle_avoidance.py::tick`
+  held two complete decision blocks, so every tick published two intents, the second shadowed the
+  first, `_apply_grid_bias` never reached the emitted turn, and stuck and clear-path events counted
+  twice (#469). The two blocks are one flow now: one publish per tick, the grid bias reaches
+  `navigation_turn` and `navigation_decision`, and `gentle_recovery_stuck_count` of 3 fires after
+  three stuck ticks. `tests/test_navigation_tick.py` pins the single pass and
+  `tests/test_gentle_recovery.py` the single count.
 - **An unanswered sensor is no longer read as a clear path or a stimulus** - the fused `perception`
   snapshot has carried `obstacle_valid`, `distance_valid`, `touch_valid` and `sound_valid` beside its
   values, but the consumers still read the value with a default, so a silent sonar was
