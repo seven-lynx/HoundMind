@@ -220,6 +220,15 @@
       "enabled": false,
       "required": false
     },
+    "home_return": {
+      // Watches the localization tier and, after a sustained demotion from an absolute tier back to
+      // dead reckoning, writes one `route_request` to home for `route_follower` to plan and walk
+      // at `Source.ROUTE` (19 - above autonomy exploration, below a client command, below the
+      // navigator). Ships off: it can walk the dog, so enabling it is an explicit config change.
+      // Tuning lives in `settings.home_return`, not here.
+      "enabled": false,
+      "required": false
+    },
     "calibration": {
       // Calibration workflows (disabled by default).
       "enabled": false,
@@ -1408,6 +1417,18 @@
       "heading_tolerance_deg": 20,
       // Give up on a route that has not finished in this long. 0 means never.
       "timeout_s": 300
+    },
+
+    // =====================================================================
+    // HOME RETURN (navigation/home_return.py; walks through navigation/route_follower.py)
+    // =====================================================================
+    "home_return": {
+      // Consecutive `dead_reckoning` ticks after an absolute (`slam`/`place`/`user`) tier before a
+      // return-home request is published. Ten at 5 Hz is two seconds.
+      "demotion_ticks": 10,
+      // Where home is, in the planner's (forward_cm, left_cm) frame. The default is the map origin.
+      "home_x_cm": 0,
+      "home_y_cm": 0
     },
 
     // =====================================================================
