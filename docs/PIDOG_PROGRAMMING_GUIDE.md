@@ -40,9 +40,9 @@ scripts), `docs/FEATURES_GUIDE.md` (turning HoundMind features on and off)
 
 - [Quick Start Resources](#quick-start-resources)
 - [PiDog Method Reference](#pidog-method-reference)
-- [1. PiDog Class: Core Architecture](#1--pidog-class-your-robots-brain-for-beginners)
-- [2. Motion Control: Complete Movement API](#2--motion-control-making-your-pidog-move)
-- [3. Sensor Integration](#3--sensor-integration---giving-your-pidog-senses)
+- [1. PiDog Class: Core Architecture](#1-pidog-class-your-robots-brain-for-beginners)
+- [2. Motion Control: Complete Movement API](#2-motion-control-making-your-pidog-move)
+- [3. Sensor Integration](#3-sensor-integration---giving-your-pidog-senses)
 - [4. Audio System](#4-audio-system)
 - [5. RGB LED Control](#5-rgb-led-control)
 - [6. Advanced Control Patterns](#6-advanced-control-patterns)
@@ -159,7 +159,7 @@ python pidog/examples/<example> .py
 ```
 
 
-## 1. 🤖 PiDog Class: Your Robot's "Brain" (For Beginners)
+## 1. PiDog Class: Your Robot's "Brain" (For Beginners)
 
 **What is the PiDog class?** Think of it as the "remote control app" for your robotic dog. Just like how you use an app to control a smart TV, the PiDog class lets you control your robot from Python code.
 
@@ -235,9 +235,9 @@ safe_pidog_program()
 
 ---
 
-## 2. 🏃‍♂️ Motion Control: Making Your PiDog Move!
+## 2. Motion Control: Making Your PiDog Move!
 
-### 2.1 🎬 Preset Actions - Pre-Made Robot "Movies"
+### 2.1 Preset Actions - Pre-Made Robot "Movies"
 
 **What are preset actions?** Think of them as pre-recorded "movies" for your robot. Instead of manually controlling each leg and joint, you just say "play the walking movie" and your PiDog knows how to walk!
 
@@ -329,7 +329,7 @@ dog.wait_tail_done()             # Wait only for tail to finish
 3. **Exercise Program:** Stand → Push-ups → Trot → Stretch → Lie Down
 4. **Playful Interaction:** Shake Head → Tilt Head → Bark Movement → Happy Tail Wag
 
-### 2.2 🔧 Low-Level Servo Control (Advanced Users)
+### 2.2 Low-Level Servo Control (Advanced Users)
 
 **What is "low-level" control?** Instead of using preset actions like "sit" or "walk", you directly control each individual servo motor (the robot's "muscles"). This is like being a puppet master - you control every joint manually!
 
@@ -405,7 +405,7 @@ dog.tail_move([[-30]], speed=70)           # Wag left (excited!)
 dog.tail_move([[0]], speed=50)             # Center position (neutral)
 ```
 
-### 2.3 🎼 Movement Coordination - Making Your PiDog "Dance"
+### 2.3 Movement Coordination - Making Your PiDog "Dance"
 
 **What is coordination?** Making multiple body parts move at the same time, like a choreographed dance routine! This is how you create complex, lifelike behaviors.
 
@@ -445,11 +445,11 @@ dog.body_stop()  # Emergency stop - stops ALL servos immediately
 
 ---
 
-## 3. 👁️ Sensor Integration - Giving Your PiDog "Senses"
+## 3. Sensor Integration - Giving Your PiDog "Senses"
 
 **What are sensors?** Think of them as your PiDog's senses - just like you have eyes to see, ears to hear, and skin to feel, your PiDog has electronic sensors that detect the world around it!
 
-### 3.1 🧭 IMU (Inertial Measurement Unit) - Your PiDog's "Inner Ear"
+### 3.1 IMU (Inertial Measurement Unit) - Your PiDog's "Inner Ear"
 
 **What does the IMU do?** Just like your inner ear helps you balance and know which way is up, the IMU tells your PiDog:
 - 📐 **Am I tilted?** (like when walking on a ramp)
