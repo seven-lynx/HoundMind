@@ -1034,6 +1034,15 @@ _BEHAVIOR = Section(
         "autonomy_weights": MapOf(_FRACTION),
         "autonomy_rest_energy_max": _FRACTION,
         "autonomy_play_energy_min": _FRACTION,
+        # Exploration envelope (AU4, #270): how far and how long autonomy's `explore` mode may
+        # run before it flips to `rest` and latches. 0 disables either bound. Distinct from
+        # `action_sets.explore`, which is the set of actions the mode draws from.
+        "explore": Section(
+            fields={
+                "max_distance_cm": _NON_NEGATIVE,
+                "max_time_s": _NON_NEGATIVE,
+            }
+        ),
         "idle_choices": _NAMES,
         "behavior_selection_mode": StrSpec(choices=("weighted", "sequential")),
         "behavior_weights": MapOf(_FRACTION),

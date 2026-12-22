@@ -348,6 +348,28 @@ def _localization(context) -> dict[str, object]:
     }
 
 
+def _explore(context) -> dict[str, object] | None:
+    """The autonomy explore envelope, or ``None`` until something has explored (AU4, #270).
+
+    The visible half of the ``explore_envelope`` context key: how far and for how long the
+    ``explore`` mode has walked under the present envelope, the bounds that stop it, and which
+    bound latched it. ``bound`` is only ever ``distance``, ``time`` or ``None``; anything else the
+    key happens to carry is ignored rather than trusted.
+    """
+    envelope = context.get("explore_envelope")
+    if not isinstance(envelope, dict):
+        return None
+    bound = envelope.get("bound")
+    return {
+        "travelled_cm": _number(envelope.get("travelled_cm")),
+        "elapsed_s": _number(envelope.get("elapsed_s")),
+        "max_distance_cm": _number(envelope.get("max_distance_cm")),
+        "max_time_s": _number(envelope.get("max_time_s")),
+        "latched": bool(envelope.get("latched", False)),
+        "bound": bound if bound in ("distance", "time") else None,
+    }
+
+
 def build_state(context, *, now: float | None = None) -> dict[str, object]:
     """The full snapshot. ``now`` is the caller's monotonic clock, used for ``since_s``."""
     clock = 0.0 if now is None else now
@@ -372,6 +394,7 @@ def build_state(context, *, now: float | None = None) -> dict[str, object]:
         "perf": _perf(context),
         "session": _session(context),
         "route": context.get("route") if isinstance(context.get("route"), dict) else None,
+        "explore": _explore(context),
     }
 
 

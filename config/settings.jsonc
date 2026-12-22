@@ -1011,6 +1011,14 @@
       },
       "autonomy_rest_energy_max": 0.35,
       "autonomy_play_energy_min": 0.75,
+      // Exploration envelope (AU4, #270). How far and for how long the autonomy `explore` mode may
+      // run before it flips to `rest` and latches in the context key `explore_envelope`. 0 leaves
+      // that bound off: both ship 0, so an install explores exactly as before. This is the
+      // envelope, not `action_sets.explore` above, which is the set of actions the mode draws from.
+      "explore": {
+        "max_distance_cm": 0,
+        "max_time_s": 0
+      },
       "patrol_action": "forward",
       // Idle behavior registry choices (weighted or sequential).
       "idle_choices": ["idle_behavior", "rest_behavior"],
