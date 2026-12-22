@@ -14,14 +14,11 @@ scripts), `docs/FEATURES_GUIDE.md` (turning HoundMind features on and off)
 
 > **The definitive beginner-friendly guide to programming the SunFounder PiDog robotic dog with Python**
 
-
-> **The definitive beginner-friendly guide to programming the SunFounder PiDog robotic dog with Python**
- 
 - Target audience: **Complete beginners to advanced programmers**
 - Prerequisites: **No prior robotics experience required!** Basic Python helpful but not essential
 - Hardware: SunFounder PiDog robotic dog (fully assembled)
 
-## 🎓 **For Complete Beginners**
+## For Complete Beginners
 
 **Never programmed a robot before? No problem!** This guide is designed to teach you step-by-step. Simulation mode is no longer supported; all features require real PiDog hardware. PackMind and CanineCore are now unified.
 
@@ -39,7 +36,7 @@ scripts), `docs/FEATURES_GUIDE.md` (turning HoundMind features on and off)
 ---
 
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Quick Start Resources](#quick-start-resources)
 - [PiDog Method Reference](#pidog-method-reference)
