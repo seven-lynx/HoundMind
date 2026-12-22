@@ -29,10 +29,9 @@ frame; the default is the map origin the pose and the odometry counter share. Sh
 from __future__ import annotations
 
 import logging
-import math
-from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 
 logger = logging.getLogger(__name__)
 
@@ -44,17 +43,6 @@ DEFAULT_DEMOTION_TICKS = 10
 ABSOLUTE_TIERS = frozenset({"slam", "place", "user"})
 #: The first tier below an absolute fix; it still carries a pose, so a route can be planned from it.
 DEMOTED_TIER = "dead_reckoning"
-
-
-def _safe_float(value: Any, default: float) -> float:
-    """A finite number from config, or the default. A bool is not a distance and NaN is not one."""
-    if value is None or isinstance(value, bool):
-        return default
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    return number if math.isfinite(number) else default
 
 
 class HomeReturnModule(Module):
@@ -85,8 +73,8 @@ class HomeReturnModule(Module):
     def tick(self, context) -> None:
         section = self._section(context)
         limit = self._limit(section)
-        home_x = _safe_float(section.get("home_x_cm"), 0.0)
-        home_y = _safe_float(section.get("home_y_cm"), 0.0)
+        home_x = as_float(section.get("home_x_cm"), 0.0)
+        home_y = as_float(section.get("home_y_cm"), 0.0)
         localization = context.get("localization")
         data = localization if isinstance(localization, dict) else {}
         raw_tier = data.get("tier")

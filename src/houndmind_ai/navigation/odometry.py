@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +90,7 @@ def resolve_step_cm(settings: Mapping[str, Any]) -> StepScale:
     and says `assumed`. Silently treating a missing entry as 0 cm would collapse every distance
     the map holds, so the fallback is the loud path, not the quiet one.
     """
-    assumed = _safe_float(settings.get("step_cm"), DEFAULT_STEP_CM)
+    assumed = as_float(settings.get("step_cm"), DEFAULT_STEP_CM)
     if assumed <= 0 or not math.isfinite(assumed):
         assumed = DEFAULT_STEP_CM
 
@@ -101,7 +102,7 @@ def resolve_step_cm(settings: Mapping[str, Any]) -> StepScale:
     )
     table = settings.get("surface_step_cm")
     if surface is not None and isinstance(table, Mapping):
-        measured = _safe_float(table.get(surface), 0.0)
+        measured = as_float(table.get(surface), 0.0)
         if measured > 0:
             return StepScale(cm=measured, source=f"measured:{surface}", surface=surface)
     return StepScale(cm=assumed, source="assumed", surface=surface)
@@ -172,15 +173,6 @@ AUDIT_MIN_CHANGE_CM = 0.5
 AUDIT_TIMEOUT_S = 3.0
 
 
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
 def _distance(context) -> tuple[float | None, bool]:
     """The sonar reading and its validity flag, from the `SensorReading` the sensor module sets.
 
@@ -194,16 +186,7 @@ def _distance(context) -> tuple[float | None, bool]:
     valid = bool(getattr(reading, "distance_valid", False))
     if distance is None:
         return None, False
-    return _safe_float(distance, -1.0), valid
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
+    return as_float(distance, -1.0), valid
 
 
 class OdometryModule(Module):
@@ -283,8 +266,8 @@ class OdometryModule(Module):
         would poison every later step, and `(0, 0)` is a plausible-looking position that would put
         the dog at the map's origin as if it had been measured there.
         """
-        x_cm = _safe_float(request.get("x_cm"), math.nan)
-        y_cm = _safe_float(request.get("y_cm"), math.nan)
+        x_cm = as_float(request.get("x_cm"), math.nan)
+        y_cm = as_float(request.get("y_cm"), math.nan)
         if not (math.isfinite(x_cm) and math.isfinite(y_cm)):
             self._reason = "pose_reset carried no usable point"
             return
@@ -309,7 +292,7 @@ class OdometryModule(Module):
         explicit: a command without one cannot be counted without guessing, so it is not.
         """
         step_cm = scale.cm
-        seq = _safe_int(command.get("seq"), -1)
+        seq = as_int(command.get("seq"), -1)
         if seq < 0:
             self._reason = "motion_command carries no seq"
             return
@@ -337,7 +320,7 @@ class OdometryModule(Module):
             # Steps without a heading cannot be placed: the distance is real, the pose is not.
             self._reason = "no heading for this step"
             return
-        yaw = math.radians(_safe_float(heading, 0.0))
+        yaw = math.radians(as_float(heading, 0.0))
         self._x_cm += signed * step_cm * math.cos(yaw)
         self._y_cm += signed * step_cm * math.sin(yaw)
 
@@ -353,7 +336,7 @@ class OdometryModule(Module):
                 "travelled_cm": round(self._travelled_cm, 3),
                 "x_cm": round(self._x_cm, 3),
                 "y_cm": round(self._y_cm, 3),
-                "yaw_deg": round(_safe_float(heading, 0.0), 3),
+                "yaw_deg": round(as_float(heading, 0.0), 3),
                 "pose_valid": pose_valid,
                 "reason": self._reason,
                 # Which constant built those numbers, and whether anyone measured it (L3.2).

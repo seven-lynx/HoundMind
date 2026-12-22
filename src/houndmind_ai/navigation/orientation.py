@@ -2,29 +2,11 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 class OrientationModule(Module):
@@ -40,7 +22,7 @@ class OrientationModule(Module):
     def start(self, context) -> None:
         self._context = context
         settings = (context.get("settings") or {}).get("orientation", {})
-        initial = _safe_float(settings.get("initial_heading_deg", 0.0), 0.0)
+        initial = as_float(settings.get("initial_heading_deg", 0.0), 0.0)
         self._heading_deg = initial % 360.0
         context.set("current_heading", self._heading_deg)
         service = context.get("sensor_service")
@@ -71,14 +53,14 @@ class OrientationModule(Module):
 
     def _update_from_reading(self, context, reading) -> None:
         gyro = getattr(reading, "gyro", None)
-        ts = _safe_float(getattr(reading, "timestamp", time.time()), time.time())
+        ts = as_float(getattr(reading, "timestamp", time.time()), time.time())
         if gyro is None:
             return
-        gz = _safe_float(gyro[2] if len(gyro) > 2 else None, 0.0)
+        gz = as_float(gyro[2] if len(gyro) > 2 else None, 0.0)
 
         settings = (context.get("settings") or {}).get("orientation", {})
-        scale = _safe_float(settings.get("gyro_scale", 1.0), 1.0)
-        bias = _safe_float(context.get("orientation_bias_z") or settings.get("bias_z", 0.0), 0.0)
+        scale = as_float(settings.get("gyro_scale", 1.0), 1.0)
+        bias = as_float(context.get("orientation_bias_z") or settings.get("bias_z", 0.0), 0.0)
 
         if self._last_ts is None:
             self._last_ts = ts
@@ -91,9 +73,9 @@ class OrientationModule(Module):
         context.set("current_heading", self._heading_deg)
 
     def _calibrate_bias(self, context, settings: dict[str, object]) -> None:
-        settle_s = _safe_float(settings.get("calibration_settle_s", 0.0), 0.0)
-        duration_s = _safe_float(settings.get("calibration_duration_s", 2.0), 2.0)
-        max_samples = _safe_int(settings.get("calibration_samples", 30), 30)
+        settle_s = as_float(settings.get("calibration_settle_s", 0.0), 0.0)
+        duration_s = as_float(settings.get("calibration_duration_s", 2.0), 2.0)
+        max_samples = as_int(settings.get("calibration_samples", 30), 30)
         start = time.time()
         if settle_s > 0:
             time.sleep(settle_s)
@@ -109,7 +91,7 @@ class OrientationModule(Module):
                 time.sleep(0.05)
                 continue
             try:
-                samples.append(_safe_float(gyro[2], 0.0))
+                samples.append(as_float(gyro[2], 0.0))
             except Exception:
                 pass
             time.sleep(0.05)
@@ -119,7 +101,7 @@ class OrientationModule(Module):
             logger.warning("Orientation calibration failed: no samples")
             return
         bias = sum(samples) / len(samples)
-        max_bias = _safe_float(settings.get("calibration_max_bias_abs", 0.0), 0.0)
+        max_bias = as_float(settings.get("calibration_max_bias_abs", 0.0), 0.0)
         if max_bias > 0:
             if bias > max_bias:
                 bias = max_bias

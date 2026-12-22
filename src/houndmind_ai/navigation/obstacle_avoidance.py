@@ -3,31 +3,13 @@ from __future__ import annotations
 import logging
 import time
 from collections import Counter, deque
-from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float, as_int
 from houndmind_ai.kernel.commands import Source
 from houndmind_ai.navigation.scanning import scan_freshness_window_s
 
 logger = logging.getLogger(__name__)
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: Any, default: int) -> int:
-    try:
-        if val is None:
-            return default
-        return int(val)
-    except (TypeError, ValueError):
-        return default
 
 
 class ObstacleAvoidanceModule(Module):
@@ -90,25 +72,25 @@ class ObstacleAvoidanceModule(Module):
         settings = (context.get("settings") or {}).get("navigation", {})
         avoid_action = settings.get("avoid_action", "backward")
         safe_action = settings.get("safe_action", "stand")
-        scan_interval_s = _safe_float(settings.get("scan_interval_s", 0.5), 0.5)
-        emergency_stop_cm = _safe_float(settings.get("emergency_stop_cm", 12), 12)
-        safe_distance_cm = _safe_float(settings.get("safe_distance_cm", 35), 35)
-        approach_delta_cm = _safe_float(settings.get("approach_delta_cm", 10), 10)
-        approach_delta_pct = _safe_float(settings.get("approach_delta_pct", 0.25), 0.25)
-        approach_cooldown_s = _safe_float(settings.get("approach_cooldown_s", 2.0), 2.0)
-        backup_steps = _safe_int(settings.get("backup_steps", 2), 2)
+        scan_interval_s = as_float(settings.get("scan_interval_s", 0.5), 0.5)
+        emergency_stop_cm = as_float(settings.get("emergency_stop_cm", 12), 12)
+        safe_distance_cm = as_float(settings.get("safe_distance_cm", 35), 35)
+        approach_delta_cm = as_float(settings.get("approach_delta_cm", 10), 10)
+        approach_delta_pct = as_float(settings.get("approach_delta_pct", 0.25), 0.25)
+        approach_cooldown_s = as_float(settings.get("approach_cooldown_s", 2.0), 2.0)
+        backup_steps = as_int(settings.get("backup_steps", 2), 2)
         retreat_turn_direction = settings.get("retreat_turn_direction", "auto")
 
         # Gentle recovery config
-        gentle_recovery_threshold = _safe_int(
+        gentle_recovery_threshold = as_int(
             settings.get("gentle_recovery_stuck_count", 3), 3
         )
-        gentle_recovery_cooldown = _safe_float(
+        gentle_recovery_cooldown = as_float(
             settings.get("gentle_recovery_cooldown_s", 8.0), 8.0
         )
 
         now = time.time()
-        turn_degrees_on_gap = _safe_int(settings.get("turn_degrees_on_gap", 30), 30)
+        turn_degrees_on_gap = as_int(settings.get("turn_degrees_on_gap", 30), 30)
 
         # Action/result variables
         nav_action = None
@@ -136,7 +118,7 @@ class ObstacleAvoidanceModule(Module):
             nav_action = safe_action
             self._record_no_go("forward", now)
         else:
-            clear_streak_min = _safe_int(settings.get("clear_path_streak_min", 0), 0)
+            clear_streak_min = as_int(settings.get("clear_path_streak_min", 0), 0)
             if (
                 not obstacle
                 and clear_streak_min > 0
@@ -169,10 +151,10 @@ class ObstacleAvoidanceModule(Module):
                         confirmed,
                         confidence,
                     )
-                    low_confidence_cooldown = _safe_float(
+                    low_confidence_cooldown = as_float(
                         settings.get("low_confidence_cooldown_s", 0.8), 0.8
                     )
-                    retry_limit = _safe_int(settings.get("scan_retry_limit", 2), 2)
+                    retry_limit = as_int(settings.get("scan_retry_limit", 2), 2)
                     if not confirmed:
                         self._last_low_confidence_ts = now
                         self._low_confidence_retries += 1
@@ -202,14 +184,14 @@ class ObstacleAvoidanceModule(Module):
 
                         # Confirm approach events via vote window to avoid noise.
                         approach_window = max(
-                            1, _safe_int(settings.get("approach_confirm_window", 3), 3)
+                            1, as_int(settings.get("approach_confirm_window", 3), 3)
                         )
                         if self._approach_votes.maxlen != approach_window:
                             self._approach_votes = deque(self._approach_votes, maxlen=approach_window)
                         self._approach_votes.append(bool(approaching))
                         approach_confirmed = (
                             sum(1 for v in self._approach_votes if v)
-                            >= _safe_int(settings.get("approach_confirm_threshold", 2), 2)
+                            >= as_int(settings.get("approach_confirm_threshold", 2), 2)
                         )
 
                         if approach_confirmed and now - self._last_approach_ts >= approach_cooldown_s:
@@ -322,7 +304,7 @@ class ObstacleAvoidanceModule(Module):
         window_s = self._scan_window_s(context)
 
         if scan_reading is not None:
-            reading_ts = _safe_float(getattr(scan_reading, "timestamp", 0.0), 0.0)
+            reading_ts = as_float(getattr(scan_reading, "timestamp", 0.0), 0.0)
             if now - reading_ts <= window_s:
                 return self._process_scan(scan_reading, settings)
 
@@ -342,7 +324,7 @@ class ObstacleAvoidanceModule(Module):
                 latest = None
             if latest is None:
                 return None
-            latest_ts = _safe_float(getattr(latest, "timestamp", 0.0), 0.0)
+            latest_ts = as_float(getattr(latest, "timestamp", 0.0), 0.0)
             if now - latest_ts > window_s:
                 # A fallback that skips the check is worse than no fallback: it made the guarded
                 # path above dead code and chose a direction from a reading older than the one
@@ -371,7 +353,7 @@ class ObstacleAvoidanceModule(Module):
         yet, and it reads `watchdog.scan_timeout_s` rather than keeping a duplicate of it in the
         `navigation` section.
         """
-        published = _safe_float(context.get("scan_stale_after_s"), 0.0)
+        published = as_float(context.get("scan_stale_after_s"), 0.0)
         if published > 0:
             return published
         root = context.get("settings") or {}
@@ -384,26 +366,26 @@ class ObstacleAvoidanceModule(Module):
         return scan_freshness_window_s(floor, context.get("scan_duration_s"))
 
     def _process_scan(self, reading, settings) -> tuple[str, float, bool, float | None] | None:
-        yaw_max = _safe_int(settings.get("scan_yaw_max_deg", 60), 60)
-        ema_alpha = _safe_float(settings.get("baseline_ema", 0.25), 0.25)
-        min_gap_width_deg = _safe_int(settings.get("min_gap_width_deg", 30), 30)
-        min_score_cm = _safe_float(settings.get("min_score_cm", 60), 60)
-        confirm_window = max(1, _safe_int(settings.get("confirm_window", 2), 2))
-        confirm_threshold = max(1, _safe_int(settings.get("confirm_threshold", 2), 2))
-        turn_confidence_min = _safe_float(settings.get("turn_confidence_min", 0.6), 0.6)
-        min_valid_points = _safe_int(settings.get("scan_min_valid_points", 3), 3)
-        min_valid_ratio = _safe_float(settings.get("scan_min_valid_ratio", 0.5), 0.5)
+        yaw_max = as_int(settings.get("scan_yaw_max_deg", 60), 60)
+        ema_alpha = as_float(settings.get("baseline_ema", 0.25), 0.25)
+        min_gap_width_deg = as_int(settings.get("min_gap_width_deg", 30), 30)
+        min_score_cm = as_float(settings.get("min_score_cm", 60), 60)
+        confirm_window = max(1, as_int(settings.get("confirm_window", 2), 2))
+        confirm_threshold = max(1, as_int(settings.get("confirm_threshold", 2), 2))
+        turn_confidence_min = as_float(settings.get("turn_confidence_min", 0.6), 0.6)
+        min_valid_points = as_int(settings.get("scan_min_valid_points", 3), 3)
+        min_valid_ratio = as_float(settings.get("scan_min_valid_ratio", 0.5), 0.5)
 
         mode = getattr(reading, "mode", "three_way")
         data = getattr(reading, "data", {})
         distances: dict[int, float] = {}
         if mode == "sweep":
-            distances = {int(k): _safe_float(v, 0.0) for k, v in data.items()}
+            distances = {int(k): as_float(v, 0.0) for k, v in data.items()}
             angles = sorted(distances.keys())
         else:
-            left = _safe_float(data.get("left", 0.0), 0.0)
-            right = _safe_float(data.get("right", 0.0), 0.0)
-            forward = _safe_float(data.get("forward", 0.0), 0.0)
+            left = as_float(data.get("left", 0.0), 0.0)
+            right = as_float(data.get("right", 0.0), 0.0)
+            forward = as_float(data.get("forward", 0.0), 0.0)
             distances = {-yaw_max: left, 0: forward, yaw_max: right}
             angles = [-yaw_max, 0, yaw_max]
 
@@ -503,7 +485,7 @@ class ObstacleAvoidanceModule(Module):
         return False
 
     def _turn_cooldown_active(self, settings) -> bool:
-        cooldown = _safe_float(settings.get("turn_cooldown_s", 0.0), 0.0)
+        cooldown = as_float(settings.get("turn_cooldown_s", 0.0), 0.0)
         if cooldown <= 0:
             return False
         return (time.time() - self._turn_cooldown_ts) < cooldown
@@ -511,11 +493,11 @@ class ObstacleAvoidanceModule(Module):
     def _apply_mapping_bias(self, context, settings, fallback: str) -> str:
         if not settings.get("use_mapping_bias", True):
             return fallback
-        weight = _safe_float(settings.get("mapping_bias_weight", 0.5), 0.5)
-        min_conf = _safe_float(
+        weight = as_float(settings.get("mapping_bias_weight", 0.5), 0.5)
+        min_conf = as_float(
             settings.get("mapping_bias_min_confidence", 0.6), 0.6
         )
-        cooldown = _safe_float(settings.get("mapping_bias_cooldown_s", 1.0), 1.0)
+        cooldown = as_float(settings.get("mapping_bias_cooldown_s", 1.0), 1.0)
         if weight <= 0:
             return fallback
         now = time.time()
@@ -526,12 +508,12 @@ class ObstacleAvoidanceModule(Module):
         if not isinstance(best_path, dict):
             return fallback
         try:
-            conf = _safe_float(best_path.get("confidence", 0.0), 0.0)
+            conf = as_float(best_path.get("confidence", 0.0), 0.0)
         except Exception:
             conf = 0.0
         if conf < min_conf:
             return fallback
-        yaw = _safe_float(best_path.get("yaw", 0.0), 0.0)
+        yaw = as_float(best_path.get("yaw", 0.0), 0.0)
         if yaw < 0:
             self._last_mapping_bias_ts = now
             choice = "left" if weight >= 0.5 else fallback
@@ -662,9 +644,9 @@ class ObstacleAvoidanceModule(Module):
         if acc is None:
             return False
         magnitude = (
-            abs(_safe_float(acc[0], 0.0))
-            + abs(_safe_float(acc[1], 0.0))
-            + abs(_safe_float(acc[2], 0.0))
+            abs(as_float(acc[0], 0.0))
+            + abs(as_float(acc[1], 0.0))
+            + abs(as_float(acc[2], 0.0))
         )
         self._movement_history.append((now, magnitude))
 

@@ -55,6 +55,7 @@ from enum import StrEnum
 from typing import Any
 
 from houndmind_ai.core.module import Module
+from houndmind_ai.hal.iface import as_float
 
 logger = logging.getLogger(__name__)
 
@@ -75,15 +76,6 @@ TRAIL_MIN_STEP_CM = 5.0
 #: A trail is a picture, not a recording: 240 points at 5 cm is twelve metres of walking, which is
 #: several rooms. Older points fall off the front rather than the trail growing without a bound.
 TRAIL_MAX_POINTS = 240
-
-
-def _safe_float(val: Any, default: float) -> float:
-    try:
-        if val is None:
-            return default
-        return float(val)
-    except (TypeError, ValueError):
-        return default
 
 
 class LocalizationTier(StrEnum):
@@ -116,12 +108,12 @@ class LocalizationModule(Module):
 
     def tick(self, context) -> None:
         settings = (context.get("settings") or {}).get("localization", {}) or {}
-        max_age_s = _safe_float(settings.get("slam_max_age_s", 2.0), 2.0)
-        min_confidence = _safe_float(settings.get("slam_min_confidence", 0.2), 0.2)
-        scale_m = _safe_float(settings.get("dead_reckoning_scale_m", 10.0), 10.0)
-        horizon_s = _safe_float(settings.get("dead_reckoning_horizon_s", 120.0), 120.0)
-        floor = _safe_float(settings.get("confidence_floor", 0.15), 0.15)
-        place_max_age_s = _safe_float(settings.get("place_max_age_s", 30.0), 30.0)
+        max_age_s = as_float(settings.get("slam_max_age_s", 2.0), 2.0)
+        min_confidence = as_float(settings.get("slam_min_confidence", 0.2), 0.2)
+        scale_m = as_float(settings.get("dead_reckoning_scale_m", 10.0), 10.0)
+        horizon_s = as_float(settings.get("dead_reckoning_horizon_s", 120.0), 120.0)
+        floor = as_float(settings.get("confidence_floor", 0.15), 0.15)
+        place_max_age_s = as_float(settings.get("place_max_age_s", 30.0), 30.0)
 
         now = self._clock()
         raw_odometry = context.get("odometry")
@@ -143,9 +135,9 @@ class LocalizationModule(Module):
             tier = LocalizationTier.USER
             frame: str | None = "odometry"
             pose: dict | None = {
-                "x": _safe_float(odometry.get("x_cm"), 0.0),
-                "y": _safe_float(odometry.get("y_cm"), 0.0),
-                "yaw_deg": _safe_float(odometry.get("yaw_deg"), 0.0),
+                "x": as_float(odometry.get("x_cm"), 0.0),
+                "y": as_float(odometry.get("y_cm"), 0.0),
+                "yaw_deg": as_float(odometry.get("yaw_deg"), 0.0),
             }
             confidence = self._drift_confidence(now, odometry, scale_m, horizon_s)
             reason = f"position confirmed on the map ({user_anchor.get('source') or 'user'})"
@@ -153,15 +145,15 @@ class LocalizationModule(Module):
             tier = LocalizationTier.SLAM
             frame = "slam"
             pose = {
-                "x": _safe_float(slam_pose.get("x"), 0.0),
-                "y": _safe_float(slam_pose.get("y"), 0.0),
-                "yaw_deg": _safe_float(slam_pose.get("yaw"), 0.0),
+                "x": as_float(slam_pose.get("x"), 0.0),
+                "y": as_float(slam_pose.get("y"), 0.0),
+                "yaw_deg": as_float(slam_pose.get("yaw"), 0.0),
             }
-            confidence = max(0.0, min(1.0, _safe_float(slam_pose.get("confidence"), 0.0)))
+            confidence = max(0.0, min(1.0, as_float(slam_pose.get("confidence"), 0.0)))
             reason = None
             # An absolute fix is what expires dead reckoning, so it restarts the drift clock.
             self._corrected_at = now
-            self._corrected_travelled_cm = _safe_float(odometry.get("travelled_cm"), 0.0)
+            self._corrected_travelled_cm = as_float(odometry.get("travelled_cm"), 0.0)
         elif place_id is not None:
             # The origin *is* the place: `place_recognition` set `odometry_reset` when it confirmed
             # the match, so the pose odometry publishes is measured from the anchor the view was
@@ -170,14 +162,14 @@ class LocalizationModule(Module):
             tier = LocalizationTier.PLACE
             frame = "odometry"
             pose = {
-                "x": _safe_float(odometry.get("x_cm"), 0.0),
-                "y": _safe_float(odometry.get("y_cm"), 0.0),
-                "yaw_deg": _safe_float(odometry.get("yaw_deg"), 0.0),
+                "x": as_float(odometry.get("x_cm"), 0.0),
+                "y": as_float(odometry.get("y_cm"), 0.0),
+                "yaw_deg": as_float(odometry.get("yaw_deg"), 0.0),
             }
             confidence = place_confidence
             reason = place_id
             self._corrected_at = now
-            self._corrected_travelled_cm = _safe_float(odometry.get("travelled_cm"), 0.0)
+            self._corrected_travelled_cm = as_float(odometry.get("travelled_cm"), 0.0)
         elif bool(odometry.get("pose_valid")):
             confidence = self._drift_confidence(now, odometry, scale_m, horizon_s)
             if confidence < floor:
@@ -192,9 +184,9 @@ class LocalizationModule(Module):
                 tier = LocalizationTier.DEAD_RECKONING
                 frame = "odometry"
                 pose = {
-                    "x": _safe_float(odometry.get("x_cm"), 0.0),
-                    "y": _safe_float(odometry.get("y_cm"), 0.0),
-                    "yaw_deg": _safe_float(odometry.get("yaw_deg"), 0.0),
+                    "x": as_float(odometry.get("x_cm"), 0.0),
+                    "y": as_float(odometry.get("y_cm"), 0.0),
+                    "yaw_deg": as_float(odometry.get("yaw_deg"), 0.0),
                 }
                 # Losing a place fix is as much a reason as having no SLAM: a client that saw
                 # `place` and now sees `dead_reckoning` needs to know which fix expired.
@@ -230,8 +222,8 @@ class LocalizationModule(Module):
         """
         if frame != "odometry" or not isinstance(pose, dict):
             return
-        x_cm = _safe_float(pose.get("x"), 0.0)
-        y_cm = _safe_float(pose.get("y"), 0.0)
+        x_cm = as_float(pose.get("x"), 0.0)
+        y_cm = as_float(pose.get("y"), 0.0)
         if self._trail:
             last = self._trail[-1]
             moved = math.hypot(x_cm - last["x_cm"], y_cm - last["y_cm"])
@@ -241,7 +233,7 @@ class LocalizationModule(Module):
             {
                 "x_cm": round(x_cm, 1),
                 "y_cm": round(y_cm, 1),
-                "yaw_deg": round(_safe_float(pose.get("yaw_deg"), 0.0), 1),
+                "yaw_deg": round(as_float(pose.get("yaw_deg"), 0.0), 1),
                 "tier": str(tier),
                 "ts": round(now, 3),
             }
@@ -278,7 +270,7 @@ class LocalizationModule(Module):
             return None, 0.0, "place fix with no odometry pose behind it"
         return (
             place_id,
-            max(0.0, min(1.0, _safe_float(fix.get("confidence"), 0.0))),
+            max(0.0, min(1.0, as_float(fix.get("confidence"), 0.0))),
             None,
         )
 
@@ -306,7 +298,7 @@ class LocalizationModule(Module):
             self._user_stamp = stamp
             self._user_seen_at = now
             self._corrected_at = now
-            self._corrected_travelled_cm = _safe_float(odometry.get("travelled_cm"), 0.0)
+            self._corrected_travelled_cm = as_float(odometry.get("travelled_cm"), 0.0)
             # Every point before a correction is in the origin that correction just replaced, so the
             # trail restarts with the dog where a human says it is. Keeping them would draw a walk
             # that begins in a frame nobody is using any more.
@@ -342,7 +334,7 @@ class LocalizationModule(Module):
         pose = context.get("slam_pose")
         if not isinstance(pose, dict):
             return None, "slam published no pose"
-        confidence = _safe_float(pose.get("confidence"), 0.0)
+        confidence = as_float(pose.get("confidence"), 0.0)
         if confidence < min_confidence:
             return None, f"slam confidence {confidence:.2f} < {min_confidence:.2f}"
         return pose, None
@@ -354,7 +346,7 @@ class LocalizationModule(Module):
         if scale_m <= 0.0 or horizon_s <= 0.0:
             return 0.0
         travelled_m = max(
-            0.0, (_safe_float(odometry.get("travelled_cm"), 0.0) - self._corrected_travelled_cm)
+            0.0, (as_float(odometry.get("travelled_cm"), 0.0) - self._corrected_travelled_cm)
         ) / 100.0
         age_s = max(0.0, now - self._corrected_at)
         return max(0.0, min(1.0, 1.0 - travelled_m / scale_m - age_s / horizon_s))
