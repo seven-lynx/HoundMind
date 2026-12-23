@@ -989,6 +989,11 @@ Current Release: v2026.11.16
   `docs/pidog/PIDOG-SENSORS.md` section 4.5 states that its setters are the calibration path on a
   device.
 
+### Notes
+
+- **Release artifacts are unsigned.** The wheel, the sdist and the installer output carry no
+  code-signing key or signature. Verify what you install against the commit named in this file.
+
 ## [v2026.11.16] - 2026-11-16
 
 ### Changed

@@ -296,6 +296,9 @@ If you are on a Pi 4 or 5 and want the full feature set, replace `requirements-l
 python -m pip install -r requirements.txt
 ```
 
+Release artifacts are unsigned: the wheel, the sdist and the installer output carry no
+code-signing key or signature, so install from a checkout or a build you made yourself.
+
 ### 5) Verify the install
 
 ```bash

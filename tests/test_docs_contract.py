@@ -74,6 +74,17 @@ def test_every_page_is_listed_in_an_index() -> None:
     assert not problems, f"page not reachable from its index: {problems}"
 
 
+def test_release_artifacts_are_documented_as_unsigned() -> None:
+    """RR-17: no code signing, so the notes and install guide must say artifacts are unsigned."""
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    assert "unsigned" in unreleased.lower(), (
+        "CHANGELOG.md [Unreleased] does not say artifacts are unsigned"
+    )
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "unsigned" in install.lower(), "docs/INSTALL.md does not say artifacts are unsigned"
+
+
 def test_every_relative_link_resolves() -> None:
     """A link is a promise. An anchor-only link is skipped; a path must exist on disk."""
     problems = []
