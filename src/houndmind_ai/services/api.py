@@ -28,6 +28,7 @@ import io
 import json
 import logging
 import time
+import tomllib
 import zipfile
 from collections.abc import Callable
 from importlib import metadata
@@ -316,6 +317,8 @@ class ControlPlane:
             # hardware actually called itself (#32).
             "board_model": self.context.get("board_model"),
             "profile": self.context.get("profile"),
+            "version": _package_version(),
+            "license": "GPL-3.0",
             "uptime_s": max(0.0, self._clock() - self._started_at),
             "capabilities": self._capabilities(),
         }
@@ -399,13 +402,32 @@ def _asset_version() -> str:
     """The installed package version, or `""` in a working tree with no distribution metadata.
 
     `pytest` runs against `PYTHONPATH=src`, where `houndmind` is not installed, so an empty answer is
-    the normal one on a workstation. Empty means the bare path — the behaviour before this existed —
+    the normal one on a workstation. Empty means the bare path - the behaviour before this existed -
     rather than a broken URL.
     """
     try:
         return metadata.version("houndmind")
     except metadata.PackageNotFoundError:
         return ""
+
+
+def _package_version() -> str:
+    """The version the About panel shows: metadata first, the source tree's pyproject second.
+
+    A workstation runs from `PYTHONPATH=src`, where there is no distribution metadata, so an empty
+    answer would leave the panel blank in every checkout. The `pyproject.toml` the three-file
+    release bump edits is the fallback.
+    """
+    try:
+        return metadata.version("houndmind")
+    except metadata.PackageNotFoundError:
+        pass
+    pyproject = Path(__file__).resolve().parents[3] / "pyproject.toml"
+    try:
+        project = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+    return str(project.get("version", ""))
 
 
 # ------------------------------------------------------------- the table, re-exported
