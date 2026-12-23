@@ -373,6 +373,9 @@ behalf. A key this build does not know is a **load error that names the key**
 (`kernel/config_schema.py`), never a silent ignore and never a deletion, so a config left over from a
 newer version fails loudly instead of quietly losing a setting.
 
+Before an upgrade or a reinstall, [`BACKUP.md`](BACKUP.md) lists the user-data files above and the
+commands to archive and restore them.
+
 The one write the installer makes in a home directory is the vendor sound pack (`~/pidog/sounds`),
 and it copies only files that are not already there, so a sound you replaced stays replaced.
 
