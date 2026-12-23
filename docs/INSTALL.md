@@ -18,6 +18,7 @@ longer supported. PackMind and CanineCore are now a single system.
 - [Recommended: Guided Install (Beginner-Friendly)](#recommended-guided-install-beginner-friendly)
 - [Manual Install (Step-by-Step, Advanced)](#manual-install-step-by-step-advanced)
 - [What ships enabled](#what-ships-enabled)
+- [Uninstalling](#uninstalling) - remove the service, checkout and user data
 - [Bench checklist (before calling a build done)](#bench-checklist-before-calling-a-build-done)
 - [Troubleshooting & Support Bundles](#troubleshooting--support-bundles)
 - [Run](#run)
@@ -375,6 +376,49 @@ newer version fails loudly instead of quietly losing a setting.
 
 The one write the installer makes in a home directory is the vendor sound pack (`~/pidog/sounds`),
 and it copies only files that are not already there, so a sound you replaced stays replaced.
+
+## Uninstalling
+
+HoundMind ships no `uninstall` script; removing it is three steps and one directory. Copy anything
+you want to keep first: your configuration is `config/settings.jsonc` in the checkout, and the
+device state lives under `~/.houndmind/`.
+
+1. Stop and disable the service, and remove its unit:
+
+```bash
+sudo systemctl disable --now houndmind
+sudo rm /etc/systemd/system/houndmind.service
+sudo systemctl daemon-reload
+```
+
+2. Remove the checkout, which carries the virtual environment:
+
+```bash
+rm -rf ~/HoundMind
+```
+
+3. Remove the user-data tree, including the device token, places, routines, face data, session
+   state and TLS key if one was generated:
+
+```bash
+rm -rf ~/.houndmind
+```
+
+That directory holds `places.json`, `places/views/`, `routines/`, `face/`, `api_token`,
+`llm_key`, `tls/`, `session.json` and `run.lock`. The runtime also wrote `data/` (home map and
+calibration) and `logs/` in the checkout, which step 2 already removes. If you installed with
+`pip` into an environment you keep, `python -m pip uninstall houndmind` removes the package; the
+files above still apply.
+
+Optional leftovers the install did not create or does not own:
+
+- the vendor sound pack at `~/pidog/sounds` (only present if the installer copied it) and the
+  SunFounder `pidog`, `robot_hat` and `vilib` clones wherever you put them;
+- system packages installed by the guided installer (`apt` packages such as `libasound2-dev` and
+  `python3-picamera2`) stay installed; remove only the ones you added for HoundMind;
+- if you enabled the HAT speaker, the `dtoverlay=hifiberry-dac` line in
+  `/boot/firmware/config.txt` and `/etc/asound.conf` are yours to revert; HoundMind writes
+  neither file.
 
 ## Bench checklist (before calling a build done)
 

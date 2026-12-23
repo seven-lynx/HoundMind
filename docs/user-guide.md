@@ -317,8 +317,8 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
   SILENT verdict is that defect, not evidence against a fresh install (`docs/TOOLS.md` section 15).
 - **Decision JSONL is off by default** (about 9 MB/hour at 10 Hz, `docs/LOGGING.md:22`); turn it on
   before you need it.
-- **Uninstall/cleanup**: no packaged uninstall; remove the venv and `~/.houndmind/` and the
-  `data/`/`logs/` files it wrote.
+- **Uninstall/cleanup**: no packaged uninstall; see [Uninstalling](INSTALL.md#uninstalling) in the
+  install guide - stop and disable the service, then remove the checkout and `~/.houndmind/`.
 
 ## 11. For skill authors
 

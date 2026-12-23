@@ -74,6 +74,26 @@ def test_every_page_is_listed_in_an_index() -> None:
     assert not problems, f"page not reachable from its index: {problems}"
 
 
+def test_uninstall_is_documented() -> None:
+    """RR-09: docs/INSTALL.md documents uninstall, and the user guide points at it."""
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "## Uninstalling" in install, "docs/INSTALL.md has no Uninstalling section"
+    assert "[Uninstalling](#uninstalling)" in install, "Contents list does not link Uninstalling"
+    for needle in (
+        "sudo systemctl disable --now houndmind",
+        "/etc/systemd/system/houndmind.service",
+        "rm -rf ~/HoundMind",
+        "rm -rf ~/.houndmind",
+        "places/views/",
+        "api_token",
+        "~/pidog/sounds",
+        "dtoverlay=hifiberry-dac",
+    ):
+        assert needle in install, f"docs/INSTALL.md uninstall instructions omit {needle}"
+    guide = (DOCS / "user-guide.md").read_text(encoding="utf-8")
+    assert "INSTALL.md#uninstalling" in guide, "user guide does not point at the Uninstalling section"
+
+
 def test_every_relative_link_resolves() -> None:
     """A link is a promise. An anchor-only link is skipped; a path must exist on disk."""
     problems = []
