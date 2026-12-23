@@ -191,6 +191,27 @@ panels: Overview, Drive, Tricks, Routines, Places, People, Camera, Decisions, Hi
 Rail order is the operator's path: see the dog, drive it, then the things that need setting up. The
 first nine are the ones `1`–`9` jump to.
 
+Each panel below has a committed 1280x800 screenshot under [`screenshots/`](screenshots/), taken
+from the real console's own static files and control plane on loopback against a fake dog. Readings
+and map content differ on a live dog; the layout, labels and controls are the ones in this guide.
+
+| Panel | Screenshot |
+|---|---|
+| Overview | [overview.png](screenshots/overview.png) |
+| Drive | [drive.png](screenshots/drive.png) |
+| Tricks | [tricks.png](screenshots/tricks.png) |
+| Routines | [routines.png](screenshots/routines.png) |
+| Places | [places.png](screenshots/places.png) |
+| People | [people.png](screenshots/people.png) |
+| Camera | [camera.png](screenshots/camera.png) |
+| Decisions | [decisions.png](screenshots/decisions.png) |
+| History | [history.png](screenshots/history.png) |
+| Map | [map.png](screenshots/map.png) |
+| Modules | [modules.png](screenshots/modules.png) |
+| Config | [config.png](screenshots/config.png) |
+| Calibration | [calibration.png](screenshots/calibration.png) |
+| Logs | [logs.png](screenshots/logs.png) |
+
 ### Overview
 
 **Shows** — the dog in its current posture, four instruments, two sparklines, the sentence behind the
