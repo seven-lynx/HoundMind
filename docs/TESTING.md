@@ -20,6 +20,11 @@ package is importable without the environment variable in most shells. The gate 
 -m ruff check src`, `pytest -q` and `mypy src --ignore-missing-imports` — the same three CI runs, in
 that order.
 
+CI's `package` job builds the sdist and wheel, and `artifact_smoke` downloads both, installs each
+into its own clean virtual environment, and runs `houndmind --config config/settings.jsonc
+--dry-run`. That is the built-artifact check on the release path: an artifact missing files or
+dependencies fails the job instead of only the installed copy.
+
 ## What a test may touch
 
 - **No dog, no camera, no speaker, no network.** `tests/` is hardware-free by rule; a test that needs
