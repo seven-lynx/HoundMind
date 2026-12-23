@@ -26,6 +26,7 @@ SCHEMA = REPO_ROOT / "src" / "houndmind_ai" / "kernel" / "config_schema.py"
 ARCHITECTURE = DOCS / "ARCHITECTURE.md"
 TOOLS = REPO_ROOT / "src" / "tools"
 TOOLS_PAGE = DOCS / "TOOLS.md"
+INSTALL = DOCS / "INSTALL.md"
 WEB = REPO_ROOT / "src" / "houndmind_ai" / "services" / "web"
 PACKAGES = REPO_ROOT / "src" / "houndmind_ai"
 
@@ -295,4 +296,25 @@ def test_no_docs_heading_carries_emoji() -> None:
             if match and _title_has_emoji(match.group(1)):
                 problems.append(f"{label(page)}:{number}")
     assert problems == [], f"docs heading with an emoji: {problems}"
+
+
+def test_install_documents_how_to_roll_back_an_upgrade() -> None:
+    """RR-10: the rollback path is a procedure, not a deleted paragraph.
+
+    Rolling back is the one upgrade path that has to restore files an upgrade changed - the
+    pre-upgrade config, because a key the newer build added is an unknown-key load error on the
+    older one. The section and every step are pinned so a rewrite cannot drop a step.
+    """
+    text = INSTALL.read_text(encoding="utf-8")
+    assert "## Rolling back an upgrade" in text
+    assert "[Rolling back an upgrade](#rolling-back-an-upgrade)" in text
+    for step in (
+        "sudo systemctl stop houndmind",
+        "git -C ~/HoundMind checkout v2026.11.16",
+        "scripts/install_houndmind.sh",
+        "cp config/settings.jsonc.bak config/settings.jsonc",
+        "cp -a ~/.houndmind.bak ~/.houndmind",
+        "sudo systemctl start houndmind",
+    ):
+        assert step in text, f"rolling back an upgrade lost a step: {step}"
 

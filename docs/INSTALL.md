@@ -18,6 +18,7 @@ longer supported. PackMind and CanineCore are now a single system.
 - [Recommended: Guided Install (Beginner-Friendly)](#recommended-guided-install-beginner-friendly)
 - [Manual Install (Step-by-Step, Advanced)](#manual-install-step-by-step-advanced)
 - [What ships enabled](#what-ships-enabled)
+- [Rolling back an upgrade](#rolling-back-an-upgrade) - return to the previous release and restore the pre-upgrade config
 - [Bench checklist (before calling a build done)](#bench-checklist-before-calling-a-build-done)
 - [Troubleshooting & Support Bundles](#troubleshooting--support-bundles)
 - [Run](#run)
@@ -375,6 +376,46 @@ newer version fails loudly instead of quietly losing a setting.
 
 The one write the installer makes in a home directory is the vendor sound pack (`~/pidog/sounds`),
 and it copies only files that are not already there, so a sound you replaced stays replaced.
+
+## Rolling back an upgrade
+
+Rollback returns the checkout to the previous tag and restores the files an upgrade could have
+changed. It is not a data migration: the older build reads the same `~/.houndmind/` tree, and it
+refuses any config key the newer build added by name, so the pre-upgrade `config/settings.jsonc` is
+part of the rollback.
+
+1. Stop the service and back up the configuration and user data:
+
+```bash
+sudo systemctl stop houndmind
+cp config/settings.jsonc config/settings.jsonc.bak
+cp -a ~/.houndmind ~/.houndmind.bak
+```
+
+2. Return the checkout to the previous release and re-run the installer:
+
+```bash
+git -C ~/HoundMind checkout v2026.11.16
+cd ~/HoundMind && scripts/install_houndmind.sh
+```
+
+3. Restore the pre-upgrade configuration and user data:
+
+```bash
+cp config/settings.jsonc.bak config/settings.jsonc
+rm -rf ~/.houndmind && cp -a ~/.houndmind.bak ~/.houndmind
+```
+
+4. Start the service and check its journal:
+
+```bash
+sudo systemctl start houndmind
+journalctl -u houndmind -n 20 --no-pager
+```
+
+A config left over from the newer build fails at load with an error naming the key it does not
+know (for example `settings.localization.confidence_floor` on `v2026.11.16`), and a clean start
+after step 4 confirms both the old build and the restored data.
 
 ## Bench checklist (before calling a build done)
 
