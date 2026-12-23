@@ -74,6 +74,27 @@ def test_every_page_is_listed_in_an_index() -> None:
     assert not problems, f"page not reachable from its index: {problems}"
 
 
+def test_release_goals_checklist_names_a_proof_for_every_goal() -> None:
+    """RR-01: every release goal carries a runnable command or a dated owner run."""
+    goals = DOCS / "RELEASE_GOALS.md"
+    assert goals.is_file(), "docs/RELEASE_GOALS.md is missing"
+    text = goals.read_text(encoding="utf-8")
+    assert "Status: **reference**" in text
+    rows = [line for line in text.splitlines() if re.match(r"^\|\s*\d+\s*\|", line)]
+    assert len(rows) >= 8, f"release goals table has only {len(rows)} goal row(s)"
+    for row in rows:
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        assert len(cells) == 4, f"malformed release goal row: {row}"
+        proof = cells[2]
+        assert proof not in ("", "-", "TBD"), f"goal {cells[0]} has no proof"
+        assert "`" in proof or "dated owner run" in proof, (
+            f"goal {cells[0]} has neither a command nor a dated owner run: {proof}"
+        )
+    for name in re.findall(r"tests/test_[a-z0-9_]+\.py", text):
+        assert (REPO_ROOT / name).is_file(), f"release goals name a missing test file: {name}"
+    assert "RELEASE_GOALS.md" in INDEX.read_text(encoding="utf-8"), "docs/RELEASE_GOALS.md is not indexed"
+
+
 def test_every_relative_link_resolves() -> None:
     """A link is a promise. An anchor-only link is skipped; a path must exist on disk."""
     problems = []
