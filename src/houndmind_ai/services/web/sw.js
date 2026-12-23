@@ -16,7 +16,15 @@
 // that dog's own origin, where that dog's worker answers (#179).
 
 const CACHE = "houndmind-shell-v1";
-const SHELL = ["/", "/static/index.html", "/static/icon.svg", "/static/manifest.webmanifest"];
+const SHELL = [
+  "/",
+  "/static/index.html",
+  "/static/icon.svg",
+  "/static/icon-192.png",
+  "/static/icon-512.png",
+  "/static/favicon.ico",
+  "/static/manifest.webmanifest",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
