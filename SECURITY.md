@@ -2,8 +2,9 @@
 
 ## Reporting a vulnerability
 
-Do not open a public issue for a security finding. Report it directly to the
-maintainer instead.
+Do not open a public issue for a security finding. Report it through the
+repository's private GitHub security advisory:
+https://github.com/seven-lynx/HoundMind/security/advisories/new
 
 ## Supported versions
 
