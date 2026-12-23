@@ -24,6 +24,7 @@ PIDOG_INDEX = DOCS / "pidog" / "INDEX.md"
 SETTINGS = REPO_ROOT / "config" / "settings.jsonc"
 SCHEMA = REPO_ROOT / "src" / "houndmind_ai" / "kernel" / "config_schema.py"
 ARCHITECTURE = DOCS / "ARCHITECTURE.md"
+ACCEPTANCE = DOCS / "ACCEPTANCE.md"
 TOOLS = REPO_ROOT / "src" / "tools"
 TOOLS_PAGE = DOCS / "TOOLS.md"
 WEB = REPO_ROOT / "src" / "houndmind_ai" / "services" / "web"
@@ -295,4 +296,24 @@ def test_no_docs_heading_carries_emoji() -> None:
             if match and _title_has_emoji(match.group(1)):
                 problems.append(f"{label(page)}:{number}")
     assert problems == [], f"docs heading with an emoji: {problems}"
+
+
+def test_built_wheel_acceptance_is_recorded() -> None:
+    """RR-07: a built artifact must be installed and exercised, not merely built.
+
+    The run is dated output from a clean virtual environment. Pin the page, its index row and the
+    markers that prove the installed entry point, config validator and packaged web assets ran.
+    """
+    text = ACCEPTANCE.read_text(encoding="utf-8")
+    assert "Status: **guide**" in text
+    assert "[`ACCEPTANCE.md`](ACCEPTANCE.md)" in INDEX.read_text(encoding="utf-8")
+    assert "## Wheel acceptance (2026-12-23)" in text
+    for marker in (
+        "houndmind-2026.11.16-py3-none-any.whl",
+        "Dry run: 38 modules built, nothing started, no tick",
+        "0 error(s), 0 warning(s)",
+        "web files 24",
+        "icon-192.png",
+    ):
+        assert marker in text, f"wheel acceptance lost a marker: {marker}"
 
