@@ -13,6 +13,7 @@ you are doing; do not read the whole directory.
 | I want to… | Read | Status |
 |---|---|---|
 | Read one end-to-end guide to HoundMind as a user | [`user-guide.md`](user-guide.md) | guide |
+| Read the draft release announcement | [`ANNOUNCEMENT.md`](ANNOUNCEMENT.md) | reference |
 | Go from a flashed SD card to a running dog, safely, in ten minutes | [`QUICKSTART.md`](QUICKSTART.md) | guide |
 | Open the browser console, connect to it, and use every panel | [`WEBAPP_GUIDE.md`](WEBAPP_GUIDE.md) | guide |
 | Install HoundMind on a Pi and get it running | [`INSTALL.md`](INSTALL.md) | guide |
