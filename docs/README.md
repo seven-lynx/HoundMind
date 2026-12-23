@@ -24,6 +24,7 @@ you are doing; do not read the whole directory.
 | Write code against the runtime (modules, context keys, config sections) | [`HOUNDMIND_PROGRAMMING_GUIDE.md`](HOUNDMIND_PROGRAMMING_GUIDE.md) | guide |
 | Run the tests, or know what CI cannot prove | [`TESTING.md`](TESTING.md) | guide |
 | Know what a release must prove, and the command or dated run behind each goal | [`RELEASE_GOALS.md`](RELEASE_GOALS.md) | reference |
+| Know how a release is announced, who covers first-days support, and what to do if it regresses | [`ANNOUNCEMENT_PLAN.md`](ANNOUNCEMENT_PLAN.md) | guide |
 | Drive the `pidog` library directly, with no HoundMind in the loop | [`PIDOG_PROGRAMMING_GUIDE.md`](PIDOG_PROGRAMMING_GUIDE.md) | guide |
 | Build a client against the REST/WebSocket API | [`CONTROL_API.md`](CONTROL_API.md) | **contract** |
 | Write the routine files the dog plays | [`ROUTINES.md`](ROUTINES.md) | **contract** |
