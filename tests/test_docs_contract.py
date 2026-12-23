@@ -87,6 +87,7 @@ _NUMBER_WORDS = {
     30: "Thirty",
     31: "Thirty-one",
     32: "Thirty-two",
+    33: "Thirty-three",
 }
 INDEX_COUNT = re.compile(r"^([A-Z][a-z]+(?:-[a-z]+)?) documents plus one reference set", re.MULTILINE)
 
@@ -574,5 +575,6 @@ def test_product_page_and_preview_card_are_pinned() -> None:
     width = int.from_bytes(data[16:20], "big")
     height = int.from_bytes(data[20:24], "big")
     assert (width, height) == (1200, 630), f"the preview card is 1200x630, got {width}x{height}"
+
 
 
