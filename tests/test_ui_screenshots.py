@@ -88,6 +88,12 @@ def test_every_screenshot_is_linked_from_the_webapp_guide() -> None:
     assert "## 5. The panels" in guide, "docs/WEBAPP_GUIDE.md lost its panels section"
 
 
+def test_the_baseline_viewport_shots_are_linked_from_the_webapp_guide() -> None:
+    guide = GUIDE.read_text(encoding="utf-8")
+    missing = [name for name in BASELINE if f"(screenshots/{name}.png)" not in guide]
+    assert missing == [], f"baseline screenshot(s) not linked from docs/WEBAPP_GUIDE.md: {missing}"
+
+
 def test_the_gallery_is_named_in_the_docs_index() -> None:
     index = INDEX.read_text(encoding="utf-8")
     assert "(screenshots/)" in index, "docs/README.md does not link the screenshots gallery"

@@ -212,6 +212,10 @@ and map content differ on a live dog; the layout, labels and controls are the on
 | Calibration | [calibration.png](screenshots/calibration.png) |
 | Logs | [logs.png](screenshots/logs.png) |
 
+The two baseline viewports are committed beside the panel shots, captured from the same console:
+[desktop.png](screenshots/desktop.png) at 1440x900 and [mobile.png](screenshots/mobile.png) at
+390x844.
+
 ### Overview
 
 **Shows** — the dog in its current posture, four instruments, two sparklines, the sentence behind the
