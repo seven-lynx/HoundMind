@@ -93,7 +93,7 @@ this checkout with no board present, read-only:
 python -m houndmind_ai --dry-run
 ```
 
-printed `Dry run: 37 modules built, nothing started, no tick` and exited 0.
+printed `Dry run: 38 modules built, nothing started, no tick` and exited 0.
 
 ## 4. Concepts and data model
 
@@ -149,7 +149,7 @@ sensors -> HAL -> modules -> intent board -> motion_gateway -> interlock -> serv
 
 ## 5. Command reference
 
-Every verb and flag, condensed from `docs/TOOLS.md` (25 tools) and `src/houndmind_ai/main.py`.
+Every verb and flag, condensed from `docs/TOOLS.md` (26 tools) and `src/houndmind_ai/main.py`.
 All tools run as `python -m tools.<name>` after `pip install -e .`; from a bare checkout use
 `PYTHONPATH=src python -m tools.<name>`.
 
@@ -236,6 +236,12 @@ No motion-capable tool moves the dog unless asked. `hardware_checkup` moves unle
   report, 1 no timing, 2 flag/script/config refused.
 - **validate_routines** - load a routines dir the way the runtime does. Flags: `--dir PATH`;
   `--config`. Exit 0 all loaded, 1 refused, 2 dir missing/config won't load.
+- **soak_thermal** - sample `vcgencmd measure_temp` and `get_throttled` through a thermal soak,
+  write a CSV, and fail when the supply or cooling is not holding. Flags: `--duration-s N` (1800;
+  0 takes one sample); `--interval-s S` (1.0); `--out PATH` (`logs/soak_thermal.csv`);
+  `--temp-limit-c C` (80.0); `--sustained-samples N` (5). Exit 0 clean, 1 thermal, voltage,
+  throttle or missing reading, 2 refused arguments, unwritable CSV or `vcgencmd` failure. It only
+  reads the vendor commands and writes the CSV; it never touches the servos or the API.
 
 ## 6. Configuration and environment
 
@@ -323,7 +329,7 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 
 ## 11. For skill authors
 
-- **Verbs an agent calls**: the 25 device CLIs in section 5, all with a `main(argv) -> int` entry
+- **Verbs an agent calls**: the 26 device CLIs in section 5, all with a `main(argv) -> int` entry
   point so `python -m tools.<name>` and a test can both call it (`docs/TOOLS.md` "Adding a tool").
 - **What an agent must never do**: move the dog without the explicit motion flag; run
   `hardware_checkup` without `--skip-motion`; run `step_calibrate` without `--confirm-clearance`;
@@ -349,13 +355,13 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 | Runtime flags `--config`, `--dry-run` | `src/houndmind_ai/main.py:225,231` |
 | Runtime exit 2 on bad config | `src/houndmind_ai/main.py:243` `raise SystemExit(2)` |
 | Runtime exit 3 on bus busy | `src/houndmind_ai/main.py:272` `raise SystemExit(3)` |
-| 37 modules built on shipped config | `python -m houndmind_ai --dry-run` -> `Dry run: 37 modules built, nothing started, no tick` (exit 0) |
+| 38 modules built on shipped config | `python -m houndmind_ai --dry-run` -> `Dry run: 38 modules built, nothing started, no tick` (exit 0) |
 | No board -> pi4 profile fallback | dry-run stderr `No Raspberry Pi board detected; using the 'pi4' profile` |
 | Shipped config is valid | `python -m tools.validate_config` -> `0 error(s), 0 warning(s)` (exit 0) |
 | Schema is JSON Schema 2020-12 | `python -m tools.schema_export --indent 0` -> `{"$schema": "https://json-schema.org/draft/2020-12/schema", ...}` |
 | Venv Python 3.13.13 | `.venv-313\Scripts\python.exe --version` -> `Python 3.13.13` |
 | Installer flags | `docs/INSTALL.md:183-196` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
-| 25 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-27 |
+| 26 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-28 |
 | Token at ~/.houndmind/api_token, port 8420 | `README.md` "Control plane"; `config/settings.jsonc` `api` block |
 | Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1076`) |
 
