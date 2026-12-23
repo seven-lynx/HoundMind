@@ -24,6 +24,7 @@ PIDOG_INDEX = DOCS / "pidog" / "INDEX.md"
 SETTINGS = REPO_ROOT / "config" / "settings.jsonc"
 SCHEMA = REPO_ROOT / "src" / "houndmind_ai" / "kernel" / "config_schema.py"
 ARCHITECTURE = DOCS / "ARCHITECTURE.md"
+BRANDING = DOCS / "branding"
 TOOLS = REPO_ROOT / "src" / "tools"
 TOOLS_PAGE = DOCS / "TOOLS.md"
 WEB = REPO_ROOT / "src" / "houndmind_ai" / "services" / "web"
@@ -72,6 +73,55 @@ def test_every_page_is_listed_in_an_index() -> None:
         if page.name not in index:
             problems.append(label(page))
     assert not problems, f"page not reachable from its index: {problems}"
+
+
+def _png_size(path: Path) -> tuple[int, int]:
+    """Width and height from the IHDR chunk; a PNG header is fixed-width, so no image library."""
+    header = path.read_bytes()[:24]
+    assert header[:8] == b"\x89PNG\r\n\x1a\n", f"not a PNG: {path.name}"
+    return int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+
+
+def test_brand_baseline_is_documented_and_pinned() -> None:
+    """RR-25 and RR-27: the palette, wordmark stack and canonical assets are a tracked contract."""
+    page = BRANDING / "README.md"
+    assert page.is_file(), "docs/branding/README.md is missing"
+    text = page.read_text(encoding="utf-8")
+    assert "Status: **reference**" in text, "brand page does not declare its status"
+    for token in (
+        "`--ink` | `#0B1014` | `#F6F4EF`",
+        "`--amber` | `#F0A53A` | `#9C600F`",
+        "`--amber-deep` | `#B8732A` | `#C8862A`",
+        "`--teal` | `#3FBFA0` | `#147A63`",
+        "`--text` | `#E9EEF3` | `#1B2027`",
+        "`--muted` | `#8FA0B0` | `#5B6572`",
+        "`--rose` | `#E0555E` | `#B2333C`",
+    ):
+        assert token in text, f"brand palette row missing or drifted: {token}"
+    for needle in (
+        "**Wordmark**: `Space Grotesk Bold` or `Segoe UI Bold`",
+        "`Cascadia Mono`",
+        "`Hound` in `#0B1014` (light surface) / `#F0A53A` (dark surface)",
+        "`Mind` accented in `#147A63` (light surface) / `#3FBFA0` (dark surface)",
+    ):
+        assert needle in text, f"brand wordmark documentation missing or drifted: {needle}"
+    for name in (
+        "mark.svg",
+        "mark-mono.svg",
+        "logo.svg",
+        "favicon.svg",
+        "icon-512.png",
+        "social-card.svg",
+        "social-card.png",
+    ):
+        asset = BRANDING / name
+        assert asset.is_file() and asset.stat().st_size > 0, f"canonical brand asset missing: {name}"
+        assert name in text, f"canonical asset not named on the brand page: {name}"
+    assert _png_size(BRANDING / "social-card.png") == (1200, 630), "social card must be 1200x630"
+    assert "branding/README.md" in INDEX.read_text(encoding="utf-8"), "brand page is not indexed"
+    for name in ("icon-192.png", "icon-512.png", "favicon.ico"):
+        asset = WEB / name
+        assert asset.is_file() and asset.stat().st_size > 0, f"web console icon missing: {name}"
 
 
 def test_every_relative_link_resolves() -> None:
