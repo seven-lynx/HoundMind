@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="HoundMind social preview">
+  <rect width="1200" height="630" fill="#0B1014"/>
+  <!-- Kennel Console panel border and status telemetry pills -->
+  <rect x="44" y="44" width="1112" height="542" rx="22" fill="#131A21" stroke="#24303B" stroke-width="3"/>
+  <rect x="492" y="132" width="56" height="12" rx="6" fill="#F0A53A"/>
+  <rect x="558" y="132" width="56" height="12" rx="6" fill="#3FBFA0"/>
+  <rect x="624" y="132" width="56" height="12" rx="6" fill="#B8732A"/>
+  <rect x="690" y="132" width="56" height="12" rx="6" fill="#E9EEF3"/>
+  <!-- Left Mark (scaled to 360x360) -->
+  <g transform="translate(86, 125) scale(0.7421875)">
+    <rect x="24" y="24" width="464" height="464" rx="108" fill="#0B1014" stroke="#3FBFA0" stroke-width="6"/>
+    <path d="M 184 176 L 128 76 L 116 208 L 136 232 V 252 A 120 132 0 0 0 376 252 V 232 L 396 208 L 384 76 L 328 176 Z" fill="#F0A53A"/>
+    <polygon points="138,112 170,174 132,202" fill="#3FBFA0"/>
+    <polygon points="374,112 342,174 380,202" fill="#3FBFA0"/>
+    <rect x="234" y="198" width="8" height="24" rx="4" fill="#3FBFA0"/>
+    <rect x="252" y="188" width="8" height="42" rx="4" fill="#3FBFA0"/>
+    <rect x="270" y="198" width="8" height="24" rx="4" fill="#3FBFA0"/>
+    <path d="M 156 242 L 172 260 V 300 L 198 326" fill="none" stroke="#E9EEF3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 356 242 L 340 260 V 300 L 314 326" fill="none" stroke="#E9EEF3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="204" y="298" width="104" height="68" rx="34" fill="#B8732A"/>
+    <circle cx="204" cy="258" r="22" fill="#0B1014"/>
+    <circle cx="204" cy="258" r="9" fill="#3FBFA0"/>
+    <circle cx="308" cy="258" r="22" fill="#0B1014"/>
+    <circle cx="308" cy="258" r="9" fill="#3FBFA0"/>
+    <path d="M 229 312 H 283 A 27 27 0 0 1 229 312 Z" fill="#0B1014"/>
+    <line x1="256" y1="336" x2="256" y2="360" stroke="#0B1014" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <!-- Right Typography -->
+  <text x="488" y="248" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="88" font-weight="800" letter-spacing="-1.5" fill="#F0A53A">Hound<tspan fill="#3FBFA0">Mind</tspan></text>
+  <text x="492" y="302" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="25" font-weight="700" fill="#E9EEF3">Unified AI control framework for SunFounder PiDog.</text>
+  <text x="492" y="362" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="26" font-weight="500" fill="#8FA0B0">Real-hardware Raspberry Pi 4/5 runtime for sensors,</text>
+  <text x="492" y="402" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="26" font-weight="500" fill="#8FA0B0">navigation, mapping, watchdogs &amp; the Kennel Console.</text>
+  <text x="492" y="476" font-family="Consolas, 'Cascadia Mono', monospace" font-size="16" font-weight="600" letter-spacing="0.9" fill="#3FBFA0">RASPBERRY PI 4 / 5 · HAL &amp; SLAM · WATCHDOG · PORT 8420</text>
+</svg>
