@@ -18,6 +18,7 @@ import { map } from "./map.js";
 import { modules } from "./modules.js";
 import { logs } from "./logs.js";
 import { config, calibration } from "./setup.js";
+import { about } from "./about.js";
 
 export const panels = [
   overview,
@@ -34,4 +35,5 @@ export const panels = [
   config,
   calibration,
   logs,
+  about,
 ];

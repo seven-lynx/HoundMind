@@ -8,7 +8,7 @@ Pairs with: [`CONTROL_API.md`](CONTROL_API.md) (the wire contract),
 [`FEATURES_GUIDE.md` §26](FEATURES_GUIDE.md#26-control-plane--rest-websocket-camera-web-app) (the
 reference entry, including the security posture)
 
-The console is the **Kennel Console**: one page, fourteen panels, served by the runtime itself. It
+The console is the **Kennel Console**: one page, fifteen panels, served by the runtime itself. It
 is not a second program. `GET /` and `/static/*` come from the `api` module
 (`ControlPlaneModule`, `src/houndmind_ai/services/module.py`) on the same port as the REST and
 WebSocket API — `8420` unless `settings.api.port` says otherwise. Two consequences worth holding on
@@ -562,6 +562,13 @@ empty box.
 
 **Before you share a bundle** — it contains `config/settings.jsonc` **verbatim**, WiFi credentials
 included. Read it first.
+
+### About
+
+**Shows** the running version and the licence (`GPL-3.0`). Both come from `GET /api/v1/meta`,
+so the page cannot drift from the release. Screenshot: [about.png](screenshots/about.png).
+
+**Needs** nothing: `/api/v1/meta` is unauthenticated by contract.
 
 ## 6. What the console cannot do
 
