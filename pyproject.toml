@@ -7,6 +7,8 @@ name = "houndmind"
 version = "2026.11.16"
 description = "HoundMind: modular AI framework for SunFounder PiDog (Pi 4 and Pi 5)."
 readme = "README.md"
+# LICENSE is GPL-3.0; the classifier is the metadata older setuptools also reads.
+classifiers = ["License :: OSI Approved :: GNU General Public License v3 (GPLv3)"]
 # Pi 3 support was dropped in the 2026.11 refactor: it forced a 5 Hz loop, vision off by
 # default, and a dependency dance that could not be maintained. 3.11 is Bookworm, 3.13 is
 # Trixie. 3.10 is end-of-life and no longer represents a board we support.
