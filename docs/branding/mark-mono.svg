@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="hm-mono-title hm-mono-desc">
+  <title id="hm-mono-title">HoundMind monochrome mark</title>
+  <desc id="hm-mono-desc">Single-ink geometric robot dog head with upright ears, inner-ear sensor cutouts, forehead telemetry slots, circular optical eyes, and D-shaped nose.</desc>
+  <path fill="currentColor" fill-rule="evenodd" d="
+    M 184 176 L 128 76 L 116 208 L 136 232 V 252 A 120 132 0 0 0 376 252 V 232 L 396 208 L 384 76 L 328 176 Z
+    M 138 112 L 170 174 L 132 202 Z
+    M 374 112 L 342 174 L 380 202 Z
+    M 234 198 H 242 V 222 H 234 Z
+    M 252 188 H 260 V 230 H 252 Z
+    M 270 198 H 278 V 222 H 270 Z
+    M 204 236 A 22 22 0 1 0 204 280 A 22 22 0 1 0 204 236 Z
+    M 204 249 A 9 9 0 1 1 204 267 A 9 9 0 1 1 204 249 Z
+    M 308 236 A 22 22 0 1 0 308 280 A 22 22 0 1 0 308 236 Z
+    M 308 249 A 9 9 0 1 1 308 267 A 9 9 0 1 1 308 249 Z
+    M 229 312 H 283 A 27 27 0 0 1 229 312 Z
+    M 253 336 H 259 V 360 H 253 Z
+  "/>
+</svg>
