@@ -3,7 +3,7 @@
 Status: **index** — the map of `docs/`. If a file is not listed here, it should not exist.
 Pairs with: `README.md` (the front door), `ROADMAP.md` (what is planned)
 
-Twenty-four documents plus one reference set, each with one job. Start at the row that matches what
+Twenty-seven documents plus one reference set, each with one job. Start at the row that matches what
 you are doing; do not read the whole directory.
 
 ---
