@@ -1,5 +1,8 @@
 # HoundMind Brand Guidelines
 
+Status: **reference** - the canonical fleet brand mark, palette, contrast tokens and usage rules
+for HoundMind.
+
 **Concept**: A unified flat-geometric canine head in Kennel Amber (`#F0A53A`) on Kennel Slate Ink (`#0B1014`), promoted directly from `src/houndmind_ai/services/web/icon.svg` and reconciled with the Sensor Teal (`#3FBFA0`) palette of `docs/art/houndmind-logo.png` and `src/houndmind_ai/services/web/style.css` via triangular `#3FBFA0` inner-ear acoustic facets, a three-bar `#3FBFA0` forehead ultrasonic/SLAM telemetry array, `#3FBFA0` optical sensor cores inside the `#0B1014` eye sockets, and a Deep Bronze (`#B8732A`) muzzle bridge around the `#0B1014` nose.
 
 ## What Changed From Legacy Art (Palette & Geometry Reconciliation)
