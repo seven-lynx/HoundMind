@@ -74,6 +74,26 @@ def test_every_page_is_listed_in_an_index() -> None:
     assert not problems, f"page not reachable from its index: {problems}"
 
 
+def test_privacy_policy_covers_assistant_outbound_data() -> None:
+    """RR-16: the opt-in assistant's outbound data has a tracked, indexed policy."""
+    privacy = DOCS / "PRIVACY.md"
+    assert privacy.is_file(), "docs/PRIVACY.md is missing"
+    text = privacy.read_text(encoding="utf-8")
+    assert "Status: **reference**" in text
+    for needle in (
+        "modules.assistant",
+        "settings.assistant.base_url",
+        "settings.assistant.system_prompt",
+        "settings.assistant.api_key_env",
+        "settings.assistant.api_key_path",
+        "settings.voice_assistant.stt.backend",
+        "settings.voice_assistant.stt.vosk_model_path",
+        "device token",
+    ):
+        assert needle in text, f"docs/PRIVACY.md does not mention {needle}"
+    assert "PRIVACY.md" in INDEX.read_text(encoding="utf-8"), "docs/PRIVACY.md is not indexed"
+
+
 def test_every_relative_link_resolves() -> None:
     """A link is a promise. An anchor-only link is skipped; a path must exist on disk."""
     problems = []

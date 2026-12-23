@@ -30,6 +30,7 @@ you are doing; do not read the whole directory.
 | Something is broken and I do not know which file owns it | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | runbook |
 | Read the JSON logs or build a support bundle | [`LOGGING.md`](LOGGING.md) | runbook |
 | Know what the device exposes, or report a vulnerability | [`SECURITY.md`](SECURITY.md) | runbook |
+| Know what leaves the device and how to keep the assistant local | [`PRIVACY.md`](PRIVACY.md) | reference |
 | Know what the project looked like before the 2026.11 refactor | [`BASELINE.md`](BASELINE.md) | **historical** |
 | Use the HoundMind brand mark, palette and contrast tokens | [`branding/README.md`](branding/README.md) | reference |
 
