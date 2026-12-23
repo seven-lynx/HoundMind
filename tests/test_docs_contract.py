@@ -94,6 +94,19 @@ def test_uninstall_is_documented() -> None:
     assert "INSTALL.md#uninstalling" in guide, "user guide does not point at the Uninstalling section"
 
 
+def test_uninstall_clean_env_proof_is_recorded() -> None:
+    """RR-09: a dated clean-environment run records install, run and uninstall."""
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "### Clean-environment proof (2026-12-23)" in install, "dated clean-env proof is missing"
+    for needle in (
+        "pip install --ignore-requires-python",
+        "houndmind_ai.main --dry-run",
+        "pip uninstall -y houndmind",
+        "ModuleNotFoundError: No module named 'houndmind_ai'",
+    ):
+        assert needle in install, f"clean-environment proof omits {needle}"
+
+
 def test_every_relative_link_resolves() -> None:
     """A link is a promise. An anchor-only link is skipped; a path must exist on disk."""
     problems = []
