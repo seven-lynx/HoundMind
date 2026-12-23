@@ -45,7 +45,8 @@ One question each. Open the row, read the table, close the file.
 | Which module reads or writes this context key? | [`MODULES.md`](MODULES.md) |
 | What does this word mean? | [`GLOSSARY.md`](GLOSSARY.md) |
 | Pi 4 or Pi 5, which HAT, and what does the profile change? | [`BOARD.md`](BOARD.md) |
-| An exact `pidog` / `robot_hat` signature, pin, limit or trap | [`pidog/INDEX.md`](pidog/INDEX.md) — **reference set** |
+| An exact `pidog` / `robot_hat` signature, pin, limit or trap | [`pidog/INDEX.md`](pidog/INDEX.md) – **reference set** |
+| What each console panel looks like | [`screenshots/`](screenshots/) |
 
 ## The status field
 
