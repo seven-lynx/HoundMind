@@ -317,4 +317,11 @@ def test_install_documents_how_to_roll_back_an_upgrade() -> None:
         "sudo systemctl start houndmind",
     ):
         assert step in text, f"rolling back an upgrade lost a step: {step}"
+    assert "Rollback proof (2026-12-23)" in text
+    for marker in (
+        "routines ['minimal'] refusals 0",
+        "places ['kitchen'] refusals 0",
+        "config.settings.localization: unknown key",
+    ):
+        assert marker in text, f"rollback proof lost a marker: {marker}"
 

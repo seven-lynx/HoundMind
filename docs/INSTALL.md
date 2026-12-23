@@ -417,6 +417,40 @@ A config left over from the newer build fails at load with an error naming the k
 know (for example `settings.localization.confidence_floor` on `v2026.11.16`), and a clean start
 after step 4 confirms both the old build and the restored data.
 
+### Rollback proof (2026-12-23)
+
+The data half of the rollback was exercised against a v2026.11.16 user-data tree on a Windows
+workstation with Python 3.14.5 (`.venv-dev`), outside `requires-python` (`>=3.11,<3.14`), so the
+run proves the data path while CI on 3.11 remains the compatibility gate. The v2026.11.16 tag was
+exported with `git archive -o old.zip v2026.11.16`; its `config/settings.jsonc` and a
+`~/.houndmind/` tree holding one routine (`minimal`), one place (`kitchen`), `api_token` and
+`session.json` were loaded through the public loaders (`load_config`, `RoutineStore.load`,
+`PlaceStore.load`) first with the v2026.11.16 code, then with the current checkout, then with the
+v2026.11.16 code again. The `~/.houndmind/` files hashed identically after the current checkout's
+read, and a config carrying the newer `settings.localization.confidence_floor` key was refused by
+name:
+
+```text
+v2026.11.16 before upgrade
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+current checkout
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+v2026.11.16 after rollback
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+v2026.11.16 with the newer config
+configuration has 1 problem(s):
+  - config.settings.localization: unknown key; it would be ignored (did you mean 'calibration'?)
+```
+
+The service stop, checkout and installer steps are device commands; only the data and config half
+of the rollback was exercised here.
+
 ## Bench checklist (before calling a build done)
 
 Nothing on this list can be ticked from a workstation. [`docs/HARDWARE_TEST.md`](HARDWARE_TEST.md)
