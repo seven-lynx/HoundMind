@@ -296,3 +296,35 @@ def test_no_docs_heading_carries_emoji() -> None:
                 problems.append(f"{label(page)}:{number}")
     assert problems == [], f"docs heading with an emoji: {problems}"
 
+
+def test_product_page_and_preview_card_are_pinned() -> None:
+    """RR-28: a product page without its download routes or preview card is not a landing page."""
+    product = DOCS / "PRODUCT.md"
+    card = DOCS / "branding" / "social-card.png"
+    card_svg = DOCS / "branding" / "social-card.svg"
+    assert product.is_file(), "docs/PRODUCT.md is the product page"
+    text = product.read_text(encoding="utf-8")
+    match = STATUS_LINE.search(text)
+    assert match is not None and match.group(1) == "reference", "the product page declares its Status"
+    assert "PRODUCT.md" in INDEX.read_text(encoding="utf-8"), "docs/README.md indexes the product page"
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    version = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproject)
+    assert version is not None, "pyproject.toml declares the release version"
+    v = version.group(1)
+    routes = (
+        "https://github.com/seven-lynx/HoundMind/releases/latest",
+        f"https://github.com/seven-lynx/HoundMind/releases/tag/v{v}",
+        "https://github.com/seven-lynx/HoundMind/archive/refs/heads/main.tar.gz",
+        "https://github.com/seven-lynx/HoundMind",
+    )
+    missing = [route for route in routes if route not in text]
+    assert missing == [], f"the product page is missing download routes: {missing}"
+    assert f"v{v}" in text, f"the product page names the current release v{v}"
+    assert "branding/social-card.png" in text, "the product page links the preview card"
+    assert card_svg.is_file(), "docs/branding/social-card.svg is the card source"
+    data = card.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "the preview card is a PNG"
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    assert (width, height) == (1200, 630), f"the preview card is 1200x630, got {width}x{height}"
+

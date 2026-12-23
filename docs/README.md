@@ -3,7 +3,7 @@
 Status: **index** — the map of `docs/`. If a file is not listed here, it should not exist.
 Pairs with: `README.md` (the front door), `ROADMAP.md` (what is planned)
 
-Twenty-three documents plus one reference set, each with one job. Start at the row that matches what
+Twenty-five documents plus one reference set, each with one job. Start at the row that matches what
 you are doing; do not read the whole directory.
 
 ---
@@ -13,6 +13,7 @@ you are doing; do not read the whole directory.
 | I want to… | Read | Status |
 |---|---|---|
 | Read one end-to-end guide to HoundMind as a user | [`user-guide.md`](user-guide.md) | guide |
+| See the product page copy, download links and preview card | [`PRODUCT.md`](PRODUCT.md) | reference |
 | Go from a flashed SD card to a running dog, safely, in ten minutes | [`QUICKSTART.md`](QUICKSTART.md) | guide |
 | Open the browser console, connect to it, and use every panel | [`WEBAPP_GUIDE.md`](WEBAPP_GUIDE.md) | guide |
 | Install HoundMind on a Pi and get it running | [`INSTALL.md`](INSTALL.md) | guide |
