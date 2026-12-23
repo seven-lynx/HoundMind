@@ -74,6 +74,39 @@ def test_every_page_is_listed_in_an_index() -> None:
     assert not problems, f"page not reachable from its index: {problems}"
 
 
+_NUMBER_WORDS = {
+    24: "Twenty-four",
+    25: "Twenty-five",
+    26: "Twenty-six",
+    27: "Twenty-seven",
+    28: "Twenty-eight",
+    29: "Twenty-nine",
+}
+INDEX_COUNT = re.compile(r"^([A-Z][a-z]+(?:-[a-z]+)?) documents plus one reference set", re.MULTILINE)
+
+
+def test_the_index_states_the_number_of_documents_it_links() -> None:
+    """The intro's count is the tables' own promise, so derive it from the links.
+
+    The sentence drifted from 23 to 24 while pages were added, so the tree is the authority:
+    every markdown link in `docs/README.md` other than the pidog reference set is a document.
+    """
+    text = INDEX.read_text(encoding="utf-8")
+    match = INDEX_COUNT.search(text)
+    assert match is not None, "docs/README.md no longer states the document count"
+    linked = {
+        target.split("#", 1)[0]
+        for target in LINK.findall(text)
+        if target.split("#", 1)[0].endswith(".md")
+    }
+    documents = linked - {"pidog/INDEX.md"}
+    expected = _NUMBER_WORDS.get(len(documents))
+    assert expected is not None, f"add {len(documents)} to _NUMBER_WORDS"
+    assert match.group(1) == expected, (
+        f"docs/README.md says {match.group(1)} documents; its tables link {len(documents)}"
+    )
+
+
 def test_release_goals_checklist_names_a_proof_for_every_goal() -> None:
     """RR-01: every release goal carries a runnable command or a dated owner run."""
     goals = DOCS / "RELEASE_GOALS.md"
