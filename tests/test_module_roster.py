@@ -17,6 +17,8 @@ from houndmind_ai.main import dry_run
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "docs" / "INSTALL.md"
+MODULES = ROOT / "docs" / "MODULES.md"
+TOOLS = ROOT / "docs" / "TOOLS.md"
 MODULE_NAME = re.compile(r"`([a-z][a-z0-9_]*)`")
 
 
@@ -62,4 +64,44 @@ def test_install_on_and_off_rows_match_the_runtime_roster() -> None:
     )
     assert sorted(MODULE_NAME.findall(off_row)) == disabled, (
         "docs/INSTALL.md Off row does not name the modules the shipped config disables"
+    )
+
+
+def normalised(path: Path) -> str:
+    """The page's text with runs of whitespace collapsed, for wrapped prose claims."""
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def test_module_map_states_the_shipped_off_count() -> None:
+    enabled, disabled = roster()
+    expected = f"{len(disabled)} of the {len(enabled) + len(disabled)} ship `off`"
+    assert expected in normalised(MODULES), (
+        f"docs/MODULES.md does not state {expected}; the runtime roster says so"
+    )
+
+
+def test_module_map_shipped_labels_match_the_runtime_roster() -> None:
+    enabled, disabled = roster()
+    labels: dict[str, str] = {}
+    for line in MODULES.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        labels[cells[0].strip("`")] = cells[2]
+    assert sorted(labels) == sorted(enabled + disabled), (
+        "docs/MODULES.md rows do not name the runtime roster"
+    )
+    assert sorted(name for name, state in labels.items() if state == "on") == enabled, (
+        "docs/MODULES.md Shipped on labels do not match the modules the config enables"
+    )
+    assert sorted(name for name, state in labels.items() if state == "off") == disabled, (
+        "docs/MODULES.md Shipped off labels do not match the modules the config disables"
+    )
+
+
+def test_tools_page_states_the_module_count() -> None:
+    enabled, disabled = roster()
+    expected = f", {len(enabled) + len(disabled)} of them on the shipped config"
+    assert expected in normalised(TOOLS), (
+        f"docs/TOOLS.md does not state {expected}; the runtime roster says so"
     )

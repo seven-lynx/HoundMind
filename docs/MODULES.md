@@ -71,7 +71,7 @@ the per-module `module_statuses` / `module_tick_duration:<name>` / `module_heart
 - **Validity rides beside the value.** `sensor_reading` and `scan_latest` carry the flags
   (`distance_valid`, `valid` per bearing), and the interlock branches on the flag before the number.
   A consumer that reads only the value is a defect.
-- **Off is not absent.** 21 of the 37 ship `off`; they are registered, reported by
+- **Off is not absent.** 16 of the 38 ship `off`; they are registered, reported by
   `GET /api/v1/modules` with a reason, and turn on through `modules.<name>.enabled`. Two of them
   (`health`, `sensor_health`) exist for the safety flip that is still owed (#26), which is the
   owner's call and not an agent's.

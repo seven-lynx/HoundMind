@@ -885,7 +885,7 @@ python -m tools.soak_run --script soak-disconnect.json --json
 | `--script NAME\|PATH` | stimulus timeline: `default`, or a JSON file (below) |
 | `--json` | one JSON object instead of the tables |
 
-It builds `main.build_registry` — the same registrations the runtime uses, 37 of them on the shipped
+It builds `main.build_registry` — the same registrations the runtime uses, 38 of them on the shipped
 config — with `api` switched off first, so a soak cannot fail on `address in use` while a service is
 up. **Nothing can move and nothing can listen:** there is no `--hal` flag, and the only writer a
 timeline gets is `FakeDogHAL`'s own setters.
