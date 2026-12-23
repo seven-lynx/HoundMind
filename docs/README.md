@@ -23,6 +23,7 @@ you are doing; do not read the whole directory.
 | Know which inference runs on the Pi and which belongs on a host | [`INFERENCE.md`](INFERENCE.md) | reference |
 | Write code against the runtime (modules, context keys, config sections) | [`HOUNDMIND_PROGRAMMING_GUIDE.md`](HOUNDMIND_PROGRAMMING_GUIDE.md) | guide |
 | Run the tests, or know what CI cannot prove | [`TESTING.md`](TESTING.md) | guide |
+| Know the license and source of each third-party package HoundMind declares | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | reference |
 | Drive the `pidog` library directly, with no HoundMind in the loop | [`PIDOG_PROGRAMMING_GUIDE.md`](PIDOG_PROGRAMMING_GUIDE.md) | guide |
 | Build a client against the REST/WebSocket API | [`CONTROL_API.md`](CONTROL_API.md) | **contract** |
 | Write the routine files the dog plays | [`ROUTINES.md`](ROUTINES.md) | **contract** |
