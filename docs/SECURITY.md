@@ -122,6 +122,9 @@ choice, not a leak, but it has to be a deliberate choice:
 - `vision_in` ships off. With it on, a camera frame would leave the device too - treat that as a
   separate decision with its own paragraph here before anyone flips it.
 
+The household-facing summary of these outbound paths and their switches is in
+[`docs/PRIVACY.md`](PRIVACY.md).
+
 ## 9. Checklist before it leaves the bench
 
 - [ ] Device token present at `~/.houndmind/api_token`, mode 0600.
