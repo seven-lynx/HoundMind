@@ -3,7 +3,7 @@
 Status: **index** — the map of `docs/`. If a file is not listed here, it should not exist.
 Pairs with: `README.md` (the front door), `ROADMAP.md` (what is planned)
 
-Thirty documents plus one reference set, each with one job. Start at the row that matches what
+Thirty-one documents plus one reference set, each with one job. Start at the row that matches what
 you are doing; do not read the whole directory.
 
 ---
@@ -27,6 +27,7 @@ you are doing; do not read the whole directory.
 | Know the license and source of each third-party package HoundMind declares | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | reference |
 | Know what a release must prove, and the command or dated run behind each goal | [`RELEASE_GOALS.md`](RELEASE_GOALS.md) | reference |
 | Know how a release is announced, who covers first-days support, and what to do if it regresses | [`ANNOUNCEMENT_PLAN.md`](ANNOUNCEMENT_PLAN.md) | guide |
+| Install and exercise a built wheel or sdist from a clean environment | [`ACCEPTANCE.md`](ACCEPTANCE.md) | guide |
 | Drive the `pidog` library directly, with no HoundMind in the loop | [`PIDOG_PROGRAMMING_GUIDE.md`](PIDOG_PROGRAMMING_GUIDE.md) | guide |
 | Build a client against the REST/WebSocket API | [`CONTROL_API.md`](CONTROL_API.md) | **contract** |
 | Write the routine files the dog plays | [`ROUTINES.md`](ROUTINES.md) | **contract** |
