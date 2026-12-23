@@ -24,6 +24,8 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WIDTH = 1280
 HEIGHT = 800
 MIN_BYTES = 20_000
+# The fleet art baseline asks a UI surface for these two viewport captures beside the panels.
+BASELINE = {"desktop": (1440, 900), "mobile": (390, 844)}
 
 
 def panel_ids() -> list[str]:
@@ -59,9 +61,24 @@ def test_every_registered_panel_has_a_real_screenshot() -> None:
 
 
 def test_no_orphan_screenshot_lacks_a_panel() -> None:
-    ids = set(panel_ids())
+    ids = set(panel_ids()) | set(BASELINE)
     orphans = sorted(path.name for path in SHOTS.glob("*.png") if path.stem not in ids)
     assert orphans == [], f"screenshot with no registered panel: {orphans}"
+
+
+def test_the_baseline_viewport_screenshots_exist_at_their_sizes() -> None:
+    problems: list[str] = []
+    for name, size in BASELINE.items():
+        shot = SHOTS / f"{name}.png"
+        if not shot.is_file():
+            problems.append(f"missing {shot.name}")
+            continue
+        if shot.stat().st_size < MIN_BYTES:
+            problems.append(f"{shot.name} is only {shot.stat().st_size} bytes (blank or placeholder?)")
+        width, height = png_size(shot)
+        if (width, height) != size:
+            problems.append(f"{shot.name} is {width}x{height}, expected {size[0]}x{size[1]}")
+    assert problems == [], "; ".join(problems)
 
 
 def test_every_screenshot_is_linked_from_the_webapp_guide() -> None:
