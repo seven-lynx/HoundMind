@@ -61,3 +61,34 @@ The installed package also carried the web console files, not only Python module
 web files 24
 icons ['icon-192.png', 'icon-512.png']
 ```
+
+## Sdist acceptance (2026-12-23)
+
+The same Windows workstation (Python 3.14.5, outside `requires-python`) installed
+`houndmind-2026.11.16.tar.gz` into a second fresh venv with `--ignore-requires-python`. Pip built
+the wheel from the sdist and installed it:
+
+```text
+Building wheel for houndmind (pyproject.toml): finished with status 'done'
+Successfully installed ... houndmind-2026.11.16 ...
+exit 0
+```
+
+From a neutral working directory, the installed entry point and tools package answered the same
+way as the wheel install:
+
+```text
+> houndmind.exe --config $repo\config\settings.jsonc --dry-run
+... INFO houndmind_ai.main: Dry run: 38 modules built, nothing started, no tick
+exit 0
+> python -m tools.validate_config --config $repo\config\settings.jsonc
+0 error(s), 0 warning(s) in $repo\config\settings.jsonc
+exit 0
+```
+
+The sdist install also carried the web console files:
+
+```text
+web files 24
+icons ['icon-192.png', 'icon-512.png']
+```

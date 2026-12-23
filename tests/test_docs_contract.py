@@ -308,6 +308,7 @@ def test_built_wheel_acceptance_is_recorded() -> None:
     assert "Status: **guide**" in text
     assert "[`ACCEPTANCE.md`](ACCEPTANCE.md)" in INDEX.read_text(encoding="utf-8")
     assert "## Wheel acceptance (2026-12-23)" in text
+    wheel = text.split("## Sdist acceptance (2026-12-23)", 1)[0]
     for marker in (
         "houndmind-2026.11.16-py3-none-any.whl",
         "Dry run: 38 modules built, nothing started, no tick",
@@ -315,5 +316,20 @@ def test_built_wheel_acceptance_is_recorded() -> None:
         "web files 24",
         "icon-192.png",
     ):
-        assert marker in text, f"wheel acceptance lost a marker: {marker}"
+        assert marker in wheel, f"wheel acceptance lost a marker: {marker}"
+
+
+def test_built_sdist_acceptance_is_recorded() -> None:
+    """RR-07: the source distribution is installed and exercised from a clean environment too."""
+    text = ACCEPTANCE.read_text(encoding="utf-8")
+    assert "## Sdist acceptance (2026-12-23)" in text
+    sdist = text.split("## Sdist acceptance (2026-12-23)", 1)[1]
+    for marker in (
+        "houndmind-2026.11.16.tar.gz",
+        "Building wheel for houndmind (pyproject.toml): finished with status 'done'",
+        "Dry run: 38 modules built, nothing started, no tick",
+        "0 error(s), 0 warning(s)",
+        "web files 24",
+    ):
+        assert marker in sdist, f"sdist acceptance lost a marker: {marker}"
 
