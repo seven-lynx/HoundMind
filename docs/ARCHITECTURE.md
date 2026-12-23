@@ -93,7 +93,7 @@ src/houndmind_ai/
               api_state.py  api_web.py  auth.py  camera.py  config_writer.py  discovery.py
               http.py  module.py  sessions.py  settings.py  state.py  stream.py  tls.py web/
               (index.html, app.js, lib.js, style.css, sw.js, manifest.webmanifest, icon.svg,
-              panels/)
+              icon-192.png, icon-512.png, favicon.ico, panels/)
 src/tools/    audio_check.py  bench_tick.py  calibrate_servos.py  camera_check.py
               camera_record.py  collect_support_bundle.py  download_opencv_models.py
               hardware_checkup.py  imu_calibrate.py  installer_verify.py

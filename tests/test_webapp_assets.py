@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import json
 import re
+import struct
+import tomllib
 from pathlib import Path
 
 __all__ = [
@@ -23,6 +25,8 @@ __all__ = [
     "test_every_dark_colour_token_has_a_light_value",
     "test_notifications_are_asked_for_on_a_click_and_checked_before_use",
     "test_the_manifest_points_at_an_icon_that_exists",
+    "test_the_pwa_ships_png_icons_and_a_multi_size_ico",
+    "test_web_package_data_covers_every_asset_extension",
     "test_the_map_panel_can_delete_an_object_it_placed",
     "test_the_map_panel_exports_json_and_png_and_imports_a_document",
     "test_the_stylesheet_honours_the_hidden_attribute",
@@ -121,6 +125,44 @@ def test_the_manifest_points_at_an_icon_that_exists() -> None:
     for icon in icons:
         relative = icon["src"].removeprefix("/static/")
         assert (WEB / relative).is_file(), icon["src"]
+
+
+def test_the_pwa_ships_png_icons_and_a_multi_size_ico() -> None:
+    """RR-24: PNG app icons and a multi-size ICO sit beside the SVG, linked and precached."""
+    manifest = json.loads((WEB / "manifest.webmanifest").read_text(encoding="utf-8"))
+    by_src = {icon["src"]: icon for icon in manifest["icons"]}
+
+    assert "/static/icon.svg" in by_src, "the vector icon stays in the manifest"
+    for name, size in (("icon-192.png", 192), ("icon-512.png", 512)):
+        icon = by_src.get(f"/static/{name}")
+        assert icon is not None, f"the manifest does not list {name}"
+        assert icon["sizes"] == f"{size}x{size}" and icon["type"] == "image/png"
+        data = (WEB / name).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
+        width, height = struct.unpack(">II", data[16:24])
+        assert (width, height) == (size, size), f"{name} is {width}x{height}"
+
+    ico = (WEB / "favicon.ico").read_bytes()
+    reserved, kind, count = struct.unpack("<HHH", ico[:6])
+    assert (reserved, kind) == (0, 1) and count >= 4, "favicon.ico is not a multi-image ICO"
+    sizes = {ico[6 + 16 * index] or 256 for index in range(count)}
+    assert {16, 32, 48, 256} <= sizes, f"ICO sizes are {sorted(sizes)}"
+
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert 'href="/static/favicon.ico"' in html
+    assert 'href="/static/icon-192.png"' in html
+    worker = (WEB / "sw.js").read_text(encoding="utf-8")
+    for name in ("/static/icon-192.png", "/static/icon-512.png", "/static/favicon.ico"):
+        assert name in worker, f"the shell does not precache {name}"
+
+
+def test_web_package_data_covers_every_asset_extension() -> None:
+    """RR-24: every top-level web asset extension is matched by a package-data pattern."""
+    root = Path(__file__).resolve().parents[1]
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = config["tool"]["setuptools"]["package-data"]["houndmind_ai.services"]
+    for suffix in sorted({path.suffix for path in WEB.iterdir() if path.is_file()}):
+        assert f"web/*{suffix}" in patterns, f"package-data misses {suffix} assets in services/web"
 
 
 def test_the_worker_is_registered_only_in_a_secure_context() -> None:
