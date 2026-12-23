@@ -10,6 +10,12 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The console ships raster PWA icons beside the SVG** - the manifest named only `/static/icon.svg`,
+  which iOS and several install prompts ignore, so an installed console fell back to a letter tile
+  (RR-24). `services/web/` now ships `icon-192.png`, `icon-512.png` and a multi-size `favicon.ico`,
+  `index.html` links the favicon and apple-touch-icon, the manifest lists both PNG sizes, and the
+  service worker precaches them. `pyproject.toml` includes `web/*.png` and `web/*.ico` in package
+  data so an installed wheel carries the icons, and `tests/test_webapp_assets.py` pins the set.
 - **Inference tiers documented, and a host-tier model configured on the Pi refused** - a Pi 4 has
   no NPU, runs a 7B Llama-class model at ~1 token/s on 8 GB (~10 s/token on 4 GB), and whisper.cpp
   tiny/base takes 7.9/16.3 s to encode a 30 s chunk (slower than real time), while Vosk small
@@ -560,6 +566,12 @@ Current Release: v2026.11.16
 
 ### Changed
 
+- **Release metadata declares the GPL-3.0 license, and security reports have a private route** -
+  `pyproject.toml` carried no license field or classifier, so metadata tools read the project as
+  unlicensed (RR-12); it now carries a `GNU General Public License v3 (GPLv3)` license classifier
+  matching `LICENSE`. The root `SECURITY.md` asked for a direct report to the maintainer instead of naming a
+  channel (RR-14); it now points at the repository's private GitHub security advisory
+  (`https://github.com/seven-lynx/HoundMind/security/advisories/new`).
 - **A decision record now says what autonomy was doing and whether the tick decided at all** — the
   record named the winning intent and, since #270, the autonomy source that shaped the tick, but not
   the mode autonomy was in, the weight it drew with, or whether a run of ticks where nobody won was a
