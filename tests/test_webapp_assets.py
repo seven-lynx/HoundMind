@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import struct
+import tomllib
 from pathlib import Path
 
 __all__ = [
@@ -25,6 +26,7 @@ __all__ = [
     "test_notifications_are_asked_for_on_a_click_and_checked_before_use",
     "test_the_manifest_points_at_an_icon_that_exists",
     "test_the_pwa_ships_png_icons_and_a_multi_size_ico",
+    "test_web_package_data_covers_every_asset_extension",
     "test_the_map_panel_can_delete_an_object_it_placed",
     "test_the_map_panel_exports_json_and_png_and_imports_a_document",
     "test_the_stylesheet_honours_the_hidden_attribute",
@@ -152,6 +154,15 @@ def test_the_pwa_ships_png_icons_and_a_multi_size_ico() -> None:
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     for name in ("/static/icon-192.png", "/static/icon-512.png", "/static/favicon.ico"):
         assert name in worker, f"the shell does not precache {name}"
+
+
+def test_web_package_data_covers_every_asset_extension() -> None:
+    """RR-24: every top-level web asset extension is matched by a package-data pattern."""
+    root = Path(__file__).resolve().parents[1]
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = config["tool"]["setuptools"]["package-data"]["houndmind_ai.services"]
+    for suffix in sorted({path.suffix for path in WEB.iterdir() if path.is_file()}):
+        assert f"web/*{suffix}" in patterns, f"package-data misses {suffix} assets in services/web"
 
 
 def test_the_worker_is_registered_only_in_a_secure_context() -> None:

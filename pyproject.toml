@@ -55,13 +55,16 @@ include = ["houndmind_ai*", "tools*"]
 # would only appear on the device, after a wheel install, as a 404 on one panel.
 #
 # `webmanifest` and `svg` joined the list with the PWA (#176): the manifest and the icon are what make
-# the console installable, and a wheel without them is a console that silently is not.
+# the console installable, and a wheel without them is a console that silently is not. `png` and
+# `ico` follow the same rule (RR-24): an installed console ships the raster icons the manifest names.
 "houndmind_ai.services" = [
     "web/*.html",
     "web/*.js",
     "web/*.css",
     "web/*.webmanifest",
     "web/*.svg",
+    "web/*.png",
+    "web/*.ico",
     "web/panels/*.js",
 ]
 
