@@ -55,3 +55,6 @@ Anchored directly in `src/houndmind_ai/services/web/style.css`:
 - [`favicon.svg`](favicon.svg) — Small-size `32x32` icon optimized for `16px` legibility
 - [`icon-512.png`](icon-512.png) — `512x512` PNG product icon
 - [`social-card.png`](social-card.png) — `1200x630` PNG link preview card (`social-card.svg` source)
+
+The web console ships raster copies beside `icon.svg` in `src/houndmind_ai/services/web/`:
+`icon-192.png` (`192x192`), `icon-512.png` (`512x512`) and a multi-size `favicon.ico` (`16-256` px).

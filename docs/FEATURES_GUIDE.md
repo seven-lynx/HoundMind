@@ -1630,9 +1630,11 @@ are colour tokens in `style.css` and nothing else: a component rule that used a 
 ignore the theme, so `tests/test_webapp_assets.py` fails if one appears or if the light block stops
 restating a dark token.
 
-**Installable, in a secure context.** `services/web/manifest.webmanifest`, `icon.svg` and `sw.js` let a
-phone install the console to its home screen and reload it while the device is briefly away. All three
-are gated on `window.isSecureContext`: on plain http the manifest is ignored and no worker is
+**Installable, in a secure context.** `services/web/manifest.webmanifest`, `icon.svg`, the PNG icons
+`icon-192.png` and `icon-512.png`, the multi-size `favicon.ico` and `sw.js` let a phone install the
+console to its home screen and reload it while the device is briefly away. The manifest lists the SVG
+and both PNG sizes; `index.html` links the ICO and the 192 px touch icon. The manifest and the worker
+only take effect in a secure context: on plain http the manifest is ignored and no worker is
 registered, which is every default install — the TLS section of `docs/INSTALL.md` is the way to change
 that, and the default stays off. The worker is network-first and never caches `/api/`, so the current
 `app.js` is always what a browser gets while the device answers.
