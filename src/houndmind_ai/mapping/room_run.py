@@ -30,6 +30,8 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from houndmind_ai.core.module import Module
+from houndmind_ai.kernel.commands import Source
 from houndmind_ai.mapping.home_map import runtime_point_to_document
 from houndmind_ai.mapping.room_scale import RoomScale, ScaleSample
 from houndmind_ai.mapping.rooms import (
@@ -42,8 +44,10 @@ from houndmind_ai.mapping.rooms import (
 
 __all__ = [
     "DEFAULT_STEP_CM",
+    "MAX_OBJECT_CANDIDATES",
     "ROOM_RUN_ACTIONS",
     "RoomRun",
+    "RoomRunModule",
     "find_room",
     "surface_for",
 ]
@@ -391,7 +395,10 @@ class RoomRun:
             refusal = None
             reason = progress.get("reason")
             if verdict == "refused":
-                refusal = "scale_refused"
+                if self._stopped_by in ("region_edge", "no_pose", "no_confirmed_pose"):
+                    refusal = self._stopped_by
+                else:
+                    refusal = "scale_refused"
         if self._paused:
             state = "paused_outside_region"
         elif self._refusal is not None:
@@ -419,3 +426,207 @@ class RoomRun:
             "stopped_by": self._stopped_by,
             "elapsed_s": round(max(0.0, self._clock() - self._started), 1),
         }
+
+
+def _pose(context: Any) -> dict[str, float] | None:
+    """The runtime pose this tick, in odometry's own frame, or `None` when unusable.
+
+    A `reactive` tier is not a pose, and a pose that is not in the `odometry` frame cannot be tested
+    against a room drawn in centimetres - the same two rules `navigation/room_context.py` applies.
+    """
+    localization = context.get("localization")
+    if not isinstance(localization, Mapping):
+        return None
+    if localization.get("tier") == "reactive":
+        return None
+    if localization.get("frame") != "odometry":
+        return None
+    pose = localization.get("pose")
+    if not isinstance(pose, Mapping):
+        return None
+    forward = _finite(pose.get("x"))
+    left = _finite(pose.get("y"))
+    if forward is None or left is None:
+        return None
+    yaw = _finite(pose.get("yaw_deg"))
+    return {"x": forward, "y": left, "yaw_deg": yaw if yaw is not None else 0.0}
+
+
+def _step_cm(context: Any) -> float:
+    """The stride the odometry module is using now, or the assumed default."""
+    odometry = context.get("odometry")
+    if isinstance(odometry, Mapping):
+        value = _finite(odometry.get("step_cm"))
+        if value is not None and value > 0.0:
+            return value
+    settings = context.get("settings")
+    section = settings.get("odometry") if isinstance(settings, Mapping) else None
+    value = _finite(section.get("step_cm")) if isinstance(section, Mapping) else None
+    return value if value is not None and value > 0.0 else DEFAULT_STEP_CM
+
+
+class RoomRunModule(Module):
+    """Run one room at a time: gate every step, hold a dog outside, record the finish (H6).
+
+    A request arrives as `room_run_request` (`{"room_id", "mode"}` or `{"stop": true}`); the run
+    needs a **confirmed** (`user`) pose, because `no_confirmed_pose` is the difference between a
+    drawing the dog is standing in and a dead-reckoned guess. On start the run re-anchors odometry
+    at that pose (`pose_reset`, M5), ingests the sweeps the runtime already publishes, publishes
+    each legal step under `Source.ROOM_RUN`, and holds an outside pose with `stop` at
+    `Source.SYSTEM` (`paused_outside_region`) until it is back inside. It never writes settings.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        enabled: bool = True,
+        required: bool = False,
+        **kwargs: object,
+    ) -> None:
+        super().__init__(name, enabled=enabled, required=required)
+        margin = _finite(kwargs.get("margin_cm"))
+        self._margin = REGION_MARGIN_CM if margin is None else max(0.0, margin)
+        self._clock = time.monotonic
+        self._run: RoomRun | None = None
+        self._count = 0
+
+    def tick(self, context: Any) -> None:
+        if not self.status.enabled:
+            return
+        self._accept(context)
+        run = self._run
+        if run is None:
+            return
+        pose = _pose(context)
+        if pose is None:
+            self._finish(context, run, "no_pose")
+            return
+        pose_cm = (pose["x"], pose["y"])
+        yaw = pose["yaw_deg"]
+        if not run.contains(pose_cm):
+            if not run.paused:
+                run.pause_outside()
+                self._hold(context)
+                self._publish(context, run)
+            return
+        if run.paused:
+            run.resume()
+        scan = context.get("scan_latest")
+        if isinstance(scan, Mapping):
+            run.ingest_scan(pose_cm, yaw, scan.get("angles"), scan.get("valid"))
+        report = run.report()
+        if report["state"] == "measured":
+            self._finish(context, run, "thresholds met")
+            return
+        if report["verdict"] == "refused":
+            self._finish(context, run, str(report.get("stopped_by") or "refused"))
+            return
+        action, refusal = run.next_action(pose_cm, yaw)
+        if action is None:
+            self._finish(context, run, refusal or "region_edge")
+            return
+        board = context.get("intent_board")
+        if board is not None:
+            board.publish(action, Source.ROOM_RUN)
+        self._publish(context, run)
+
+    def _accept(self, context: Any) -> None:
+        request = context.get("room_run_request")
+        if not isinstance(request, Mapping):
+            return
+        context.set("room_run_request", None)
+        if request.get("stop"):
+            if self._run is not None:
+                self._finish(context, self._run, "operator stopped")
+            return
+        if self._run is not None:
+            # One run at a time: a second request does not disturb the one in flight.
+            return
+        pose = _pose(context)
+        if pose is None:
+            self._record_refusal(context, "no_pose")
+            return
+        localization = context.get("localization")
+        tier = str(localization.get("tier") or "") if isinstance(localization, Mapping) else ""
+        if tier != "user":
+            self._record_refusal(context, "no_confirmed_pose")
+            return
+        mode = str(request.get("mode") or "confirm")
+        if mode not in ("confirm", "discover"):
+            self._record_refusal(context, "bad_mode")
+            return
+        run = RoomRun(
+            context.get("home_map"),
+            request.get("room_id"),
+            mode=mode,
+            step_cm=_step_cm(context),
+            margin_cm=self._margin,
+            clock=self._clock,
+        )
+        if run.report()["refusal"] == "no_region":
+            self._record_refusal(context, "no_region")
+            return
+        self._run = run
+        # The run's origin is the confirmed pose (M5): re-anchor odometry at it before it walks.
+        context.set(
+            "pose_reset",
+            {
+                "x_cm": pose["x"],
+                "y_cm": pose["y"],
+                "source": "room_run",
+                "frame_ts": context.get("frame_ts") or time.time(),
+            },
+        )
+        self._publish(context, run)
+
+    def _hold(self, context: Any) -> None:
+        """A dog outside its room is stopped by the system source and paused until put back."""
+        board = context.get("intent_board")
+        if board is None:
+            return
+        board.retract(Source.ROOM_RUN)
+        board.publish("stop", Source.SYSTEM)
+
+    def _finish(self, context: Any, run: RoomRun, reason: str) -> None:
+        report = run.finish(reason)
+        board = context.get("intent_board")
+        if board is not None:
+            board.retract(Source.ROOM_RUN)
+        context.set("room_run", report)
+        self._count += 1
+        record = {
+            "type": "room_run",
+            "id": f"room_run-{self._count}",
+            "finished_at": time.time(),
+            "room": report["room"],
+            "room_id": report["room_id"],
+            "mode": report["mode"],
+            "verdict": report["verdict"],
+            "refusal": report["refusal"],
+            "reason": report["reason"],
+            "scale_cm": report["scale_cm"],
+            "step_cm_source": report["step_cm_source"],
+            "samples_outside_region": report["samples_outside_region"],
+            "object_candidates": report["object_candidates"],
+            "scale_progress": report["scale_progress"],
+            "stopped_by": report["stopped_by"],
+        }
+        context.set("room_run_record", record)
+        self._run = None
+
+    def _publish(self, context: Any, run: RoomRun) -> None:
+        context.set("room_run", run.report())
+
+    def _record_refusal(self, context: Any, refusal: str) -> None:
+        context.set(
+            "room_run",
+            {
+                "state": "refused",
+                "verdict": "refused",
+                "refusal": refusal,
+                "reason": refusal,
+                "scale_progress": None,
+                "samples_outside_region": 0,
+                "object_candidates": [],
+            },
+        )

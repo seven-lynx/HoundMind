@@ -10,7 +10,10 @@ import math
 
 import pytest
 
-from houndmind_ai.mapping.room_run import RoomRun, find_room, surface_for
+from houndmind_ai.kernel.commands import Source
+from houndmind_ai.kernel.intents import IntentBoard
+from houndmind_ai.logging.event_logger import EventLoggerModule
+from houndmind_ai.mapping.room_run import RoomRun, RoomRunModule, find_room, surface_for
 
 ROOM_CM = 400.0
 ROOM = [[0, 0], [ROOM_CM, 0], [ROOM_CM, ROOM_CM], [0, ROOM_CM]]
@@ -219,3 +222,178 @@ def test_the_outer_sample_is_paused_outside_and_resumed() -> None:
     assert run.report()["state"] == "paused_outside_region"
     run.resume()
     assert run.report()["state"] == "collecting"
+
+
+# ---- the runtime join (RoomRunModule, Source.ROOM_RUN, the record) -------------------------
+
+
+class _Context:
+    """The runtime context, minus the locking: single-threaded here."""
+
+    def __init__(self, settings: dict | None = None) -> None:
+        self.data: dict = {"settings": settings or {}}
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+    def set(self, key, value):
+        self.data[key] = value
+
+
+def _context(
+    *,
+    pose: tuple[float, float] = (200.0, 200.0),
+    yaw: float = 0.0,
+    tier: str = "user",
+    room: dict | None = None,
+) -> _Context:
+    context = _Context({"odometry": {"step_cm": 10.0}})
+    context.set("home_map", _document(room=_measured_room() if room is None else room, surfaces=[SURFACE]))
+    context.set(
+        "localization",
+        {
+            "tier": tier,
+            "frame": "odometry",
+            "pose": {"x": pose[0], "y": pose[1], "yaw_deg": yaw},
+            "confidence": 0.9,
+        },
+    )
+    context.set("odometry", {"step_cm": 10.0})
+    context.set("intent_board", IntentBoard())
+    return context
+
+
+def _start(
+    context: _Context, module: RoomRunModule | None = None, **request
+) -> RoomRunModule:
+    body = {"room_id": "kitchen", "mode": "confirm"}
+    body.update(request)
+    context.set("room_run_request", body)
+    module = module or RoomRunModule("room_run")
+    module.tick(context)
+    return module
+
+
+def test_a_confirmed_pose_starts_the_run_and_publishes_a_step() -> None:
+    context = _context(pose=(200.0, 200.0), yaw=0.0)
+
+    _start(context)
+
+    board = context.get("intent_board")
+    command = board.find(Source.ROOM_RUN)
+    assert command is not None
+    assert command.action in ("forward", "turn_left", "turn_right")
+    reset = context.get("pose_reset")
+    assert reset is not None and reset["source"] == "room_run"
+    assert reset["x_cm"] == 200.0 and reset["y_cm"] == 200.0
+    assert context.get("room_run")["state"] == "collecting"
+
+
+def test_an_unconfirmed_pose_refuses_the_run() -> None:
+    """A dead-reckoned pose is not the confirmed origin a run starts at (M5)."""
+    context = _context(tier="dead_reckoning")
+
+    _start(context)
+
+    assert context.get("room_run")["refusal"] == "no_confirmed_pose"
+    assert context.get("intent_board").find(Source.ROOM_RUN) is None
+
+
+def test_a_run_with_no_region_is_refused_by_the_module() -> None:
+    context = _context(room={"id": "kitchen", "name": "Kitchen"})
+
+    _start(context)
+
+    assert context.get("room_run")["refusal"] == "no_region"
+    assert context.get("intent_board").find(Source.ROOM_RUN) is None
+
+
+def test_a_refused_step_never_reaches_the_motion_log() -> None:
+    """A room too tight for one stride publishes no forward, only the named refusal."""
+    context = _context(pose=(200.0, 200.0), yaw=0.0)
+    context.set("odometry", {"step_cm": 500.0})
+
+    _start(context)
+
+    board = context.get("intent_board")
+    assert board.find(Source.ROOM_RUN) is None
+    report = context.get("room_run")
+    assert report["state"] == "refused"
+    assert report["refusal"] == "region_edge"
+
+
+def test_a_near_wall_run_turns_instead_of_walking_through_the_wall() -> None:
+    context = _context(pose=(380.0, 200.0), yaw=0.0)
+
+    _start(context)
+
+    board = context.get("intent_board")
+    command = board.find(Source.ROOM_RUN)
+    assert command is not None
+    assert command.action in ("turn_left", "turn_right")
+
+
+def test_an_outside_pose_holds_the_run_with_stop_at_system() -> None:
+    context = _context(pose=(200.0, 200.0))
+    module = _start(context)
+
+    context.get("localization")["pose"] = {"x": 900.0, "y": 900.0, "yaw_deg": 0.0}
+    module.tick(context)
+
+    board = context.get("intent_board")
+    stop = board.find(Source.SYSTEM)
+    assert stop is not None and stop.action == "stop"
+    assert board.find(Source.ROOM_RUN) is None
+    assert context.get("room_run")["state"] == "paused_outside_region"
+
+    context.get("localization")["pose"] = {"x": 200.0, "y": 200.0, "yaw_deg": 0.0}
+    module.tick(context)
+    assert context.get("room_run")["state"] == "collecting"
+
+
+def test_a_finished_run_writes_the_room_run_record() -> None:
+    dog = _WalkingDog(assumed_cm=10.0, true_cm=9.0, at=(200.0, 40.0))
+    context = _context(pose=dog.at(), yaw=0.0)
+    module = RoomRunModule("room_run")
+    context.set("room_run_request", {"room_id": "kitchen", "mode": "confirm"})
+    module.tick(context)
+
+    for heading in (0.0, 90.0, 180.0, 270.0):
+        dog.face(heading)
+        for _ in range(5):
+            pose = dog.at()
+            context.get("localization")["pose"] = {
+                "x": pose[0],
+                "y": pose[1],
+                "yaw_deg": heading,
+            }
+            _, angles, valid = dog.scan()
+            context.set("scan_latest", {"angles": angles, "valid": valid})
+            module.tick(context)
+            dog.step(1)
+
+    record = context.get("room_run_record")
+    assert record is not None
+    assert record["type"] == "room_run"
+    assert record["verdict"] == "measured", record["reason"]
+    assert record["step_cm_source"] == "measured:hardwood"
+    assert record["scale_cm"] == pytest.approx(9.0, rel=0.05)
+    assert context.get("intent_board").find(Source.ROOM_RUN) is None
+    # Nothing was written into a settings file: the run reports, it never applies.
+    assert context.get("settings") == {"odometry": {"step_cm": 10.0}}
+
+
+def test_the_event_log_snapshot_carries_the_room_run_record() -> None:
+    record = {"type": "room_run", "id": "room_run-1", "verdict": "measured"}
+    context = _context()
+    context.set(
+        "settings",
+        {"logging": {"event_log_enabled": True, "event_log_file_enabled": False,
+                      "event_log_interval_s": 0.0}},
+    )
+    context.set("room_run_record", record)
+    module = EventLoggerModule("event_log")
+
+    module.tick(context)
+
+    assert module._events[-1]["room_run"] == record

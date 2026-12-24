@@ -65,6 +65,8 @@ class EventLoggerModule(Module):
             # The last ranged comparison of a predicted step (#300). Predicted against actual, with
             # the surface it was walked on; nothing here is applied to a constant.
             "odometry_audit": (context.get("odometry") or {}).get("audit"),
+            # The finished room-run record (H6): written once per run, absent until one finishes.
+            "room_run": context.get("room_run_record"),
             "module_statuses": context.get("module_statuses"),
         }
         if snapshot == self._last_snapshot:
@@ -87,6 +89,7 @@ class EventLoggerModule(Module):
             "mapping_hint": snapshot["mapping_hint"],
             "health_degraded": snapshot["health_degraded"],
             "odometry_audit": snapshot["odometry_audit"],
+            "room_run": snapshot["room_run"],
             "module_status_summary": self._summarize_module_statuses(
                 snapshot["module_statuses"]
             ),

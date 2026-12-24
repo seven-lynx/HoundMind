@@ -30,6 +30,7 @@ from houndmind_ai.logging.decision_log import DecisionLogModule
 from houndmind_ai.logging.event_logger import EventLoggerModule
 from houndmind_ai.logging.led_manager import LedManagerModule
 from houndmind_ai.mapping.mapper import MappingModule
+from houndmind_ai.mapping.room_run import RoomRunModule
 from houndmind_ai.navigation.home_return import HomeReturnModule
 from houndmind_ai.navigation.localization import LocalizationModule
 from houndmind_ai.navigation.obstacle_avoidance import ObstacleAvoidanceModule
@@ -150,6 +151,12 @@ def build_registry(config, hal: DogHAL | None = None) -> ModuleRegistry:
     # producer on the default path is a config change the owner asks for (#306).
     registry.register(
         RouteFollowerModule("route_follower", **cfg("route_follower")),
+        [Capability.NAVIGATION],
+    )
+    # One room run at a time (H6): the console starts it, `mapping/room_run.py` gates every step
+    # through H5's region check and the gateway still judges each intent like any other hand.
+    registry.register(
+        RoomRunModule("room_run", **cfg("room_run")),
         [Capability.NAVIGATION],
     )
     registry.register(EventLoggerModule("event_log", **cfg("event_log")), [Capability.TELEMETRY])
