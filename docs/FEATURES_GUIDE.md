@@ -402,7 +402,9 @@ that names a doorway or a room no drawing answers, or joins a room to itself, is
 by that name. When the two drawings disagree about the length of the wall their doorway is cut into by
 more than 5 %, the join is **reported** in `notes[]` with both lengths and neither drawing is rewritten —
 the map is the user's, the same reason the scale audit reports rather than rescales. Nothing on the
-device consumes a join yet.
+device consumes a join yet. The console's **Join** mode proposes a joint from two drawn doorways
+(`POST /map/join/propose`, `mapping/home_map.py::propose_joint`) and confirms it into `joints` on
+**Save to device**; a proposal seats `b_room` across the shared doorway from `a_room`.
 
 A room also carries the two numbers a person typed when they drew it, as `rooms[].size_cm`
 (`{width_cm, depth_cm}`, document frame). The key is **absent** on a room nobody measured rather

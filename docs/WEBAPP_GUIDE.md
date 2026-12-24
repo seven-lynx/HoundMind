@@ -470,6 +470,15 @@ against a wall, and it is only a mark on the drawing.
 Nothing on the device reads an object yet: this is the drawing the dog will be given, not a rule it
 obeys.
 
+**Join mode (H8).** `Join` links two rooms drawn apart through a doorway they share. Pick the mode,
+click a doorway in the first room and then a doorway in the second: the panel asks the device
+(`POST /map/join/propose`) which joint those two doorways would make, and the `join:` chip reads
+`<a> <-> <b>` when a proposal comes back. **Confirm join** adds the joint to `document.joints` as
+one Undo snapshot; **Save to device** still owns the write, and a saved joint draws as a dashed
+`joined` link between its two doorways. A refusal - an unknown doorway, both doorways in one room,
+the same doorway twice or a pair already joined - prints in the error line and changes nothing.
+Nothing on the device consumes a join yet: the dog still walks on the root room's drawing.
+
 **Position and go (M5).** Two more modes, and the only two that involve the dog rather than the house:
 
 | Mode | What a press does |
