@@ -1,9 +1,10 @@
 """The home-map surface, split out of `services/api.py` (AP5a).
 
-Six routes and the helpers only they call: the capped occupancy grid plus the versioned home-map
+Seven routes and the helpers only they call: the capped occupancy grid plus the versioned home-map
 document (`GET /map`, `PUT /map`), the dog's position on the map (`PUT /map/pose`), the click that
-becomes a walk request (`POST /map/go`), the read-only preview of that walk (`POST /map/preview`) and
-the room run (`POST /map/room/run`, H6).
+becomes a walk request (`POST /map/go`), the read-only preview of that walk (`POST /map/preview`),
+the room run (`POST /map/room/run`, H6) and the join proposal from two drawn doorways
+(`POST /map/join/propose`, H8).
 They move together because they share one frame — every point on the wire is in the **document's**
 frame, and the swap to the runtime's frame happens here, once, at the boundary (#347).
 
@@ -33,6 +34,7 @@ from houndmind_ai.mapping.home_map import (
     document_point_to_runtime,
     load_home_map,
     map_path,
+    propose_joint,
     runtime_point_to_document,
     scale_source_for,
     validate_document,
@@ -391,6 +393,30 @@ async def _map_save(request: web.Request) -> web.Response:
         {"rev": wire["meta"].get("rev"), "document": wire},
         headers={"Cache-Control": "no-store"},
     )
+
+
+async def _map_join_propose(request: web.Request) -> web.Response:
+    """Propose a joint from two drawn doorways without writing anything (H8).
+
+    The console's Join mode asks which joint two doorways would make; the answer is an ordinary
+    `joints` entry the user confirms into the document and saves through `PUT /map`. Nothing here
+    writes the map, so a proposal is a read (`state:read`), and a refusal names the doorway or room
+    that did not work in `problems`.
+    """
+    plane = _plane(request)
+    body = await _json_body(request)
+    document = _map_document(plane.context)
+    joint, problems = propose_joint(document, body.get("a_opening"), body.get("b_opening"))
+    if joint is None:
+        return web.json_response(
+            {
+                "error": "bad_request",
+                "detail": "the join could not be proposed",
+                "problems": problems or ["the join could not be proposed"],
+            },
+            status=400,
+        )
+    return web.json_response({"joint": joint}, headers={"Cache-Control": "no-store"})
 
 
 async def _map_pose(request: web.Request) -> web.Response:

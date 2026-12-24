@@ -866,5 +866,75 @@ def test_get_map_publishes_the_trail_and_the_health(tmp_path) -> None:
     assert health["cells"] == 1
 
 
+def _join_document() -> dict:
+    """Two rooms drawn apart, each with a doorway (H7's fixture shape, in wire form)."""
+    return wire_document(
+        rooms=[
+            {"id": "room_kitchen", "polygon": [[-200, 0], [0, 0], [0, 200], [-200, 200]]},
+            {"id": "room_hall", "polygon": [[0, 200], [200, 200], [200, 400], [0, 400]]},
+        ],
+        openings=[
+            {"id": "door_kitchen", "a": [-60, 0], "b": [0, 0], "width_cm": 60, "kind": "door"},
+            {"id": "door_hall", "a": [100, 200], "b": [160, 200], "width_cm": 60, "kind": "door"},
+        ],
+        joints=[],
+    )
+
+
+def test_post_map_join_propose_returns_the_joint_for_two_drawn_doorways(tmp_path) -> None:
+    """H8: the proposal is an ordinary joints entry, computed by the device, not written here."""
+
+    async def scenario() -> tuple[int, dict]:
+        plane, headers, _path = make_plane(tmp_path, document=_join_document())
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.post(
+                f"{API_PREFIX}/map/join/propose",
+                headers=headers,
+                json={"a_opening": "door_kitchen", "b_opening": "door_hall"},
+            )
+            return response.status, await response.json()
+
+    status, body = asyncio.run(scenario())
+
+    assert status == 200
+    joint = body["joint"]
+    assert joint["a_room"] == "room_kitchen" and joint["b_room"] == "room_hall"
+    assert joint["a_opening"] == "door_kitchen" and joint["b_opening"] == "door_hall"
+    assert joint["transform"] == {"translate_cm": [100.0, 200.0], "rotation_deg": 180.0}
+
+
+def test_post_map_join_propose_names_a_doorway_it_cannot_join(tmp_path) -> None:
+    async def scenario() -> tuple[int, dict]:
+        plane, headers, _path = make_plane(tmp_path, document=_join_document())
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.post(
+                f"{API_PREFIX}/map/join/propose",
+                headers=headers,
+                json={"a_opening": "door_kitchen", "b_opening": "door_none"},
+            )
+            return response.status, await response.json()
+
+    status, body = asyncio.run(scenario())
+
+    assert status == 400
+    assert body["error"] == "bad_request"
+    assert any("door_none" in problem for problem in body["problems"])
+
+
+def test_post_map_join_propose_requires_two_doorway_ids(tmp_path) -> None:
+    async def scenario() -> tuple[int, dict]:
+        plane, headers, _path = make_plane(tmp_path, document=_join_document())
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.post(
+                f"{API_PREFIX}/map/join/propose", headers=headers, json={}
+            )
+            return response.status, await response.json()
+
+    status, body = asyncio.run(scenario())
+
+    assert status == 400
+    assert body["problems"] == ["two doorway ids are required"]
+
+
 
 

@@ -391,3 +391,36 @@ def test_the_room_run_chip_shows_scale_progress() -> None:
         "the tooltip must carry the scale reason beside the run reason"
     )
 
+
+def test_the_map_panel_proposes_and_confirms_a_join() -> None:
+    """H8: join mode picks two drawn doorways, asks the device, and adds the joint in one Undo step.
+
+    There is no browser here, so the guard is textual: it fails when the Join mode, its two
+    doorways, the device proposal, the one-snapshot confirm or the undone `joints` section go.
+    """
+    panel = (WEB / "panels" / "map.js").read_text(encoding="utf-8")
+
+    for control in ('id="mp-mode-join"', 'id="mp-join-confirm"', 'id="mp-join-status"'):
+        assert control in panel, f"the Map panel lost {control} (H8)"
+    assert "function refreshJoin(" in panel, "the join status helper is gone"
+    assert "function pickJoinOpening(" in panel, "the Join pick action is gone"
+    assert "function confirmJoin(" in panel, "the Confirm join action is gone"
+    assert 'api("/map/join/propose"' in panel, "Join mode must ask the device to propose the joint"
+
+    push = panel[panel.index("function pushHistory(") : panel.index("function undo(")]
+    assert "joints:" in push, "an Undo snapshot that skips joints would add the last join back"
+    undo = panel[panel.index("function undo(") : panel.index("function modeTo(")]
+    assert "document_.joints = previous.joints" in undo
+
+    pick = panel[panel.index("async function pickJoinOpening(") : panel.index("function confirmJoin(")]
+    assert "nearestSegment(" in pick and 'hit.kind === "opening"' in pick, (
+        "Join mode must pick a drawn doorway, not any point"
+    )
+    confirm = panel[
+        panel.index("function confirmJoin(") : panel.index("function refreshPoseButtons(")
+    ]
+    assert "pushHistory()" in confirm, "a confirmed join must be one Undo snapshot"
+    assert "document_.joints = [" in confirm and "markDirty(true)" in confirm, (
+        "a confirmed join is unsaved work until Save to device"
+    )
+

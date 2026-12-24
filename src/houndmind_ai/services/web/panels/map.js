@@ -48,7 +48,7 @@ const ROOM_COLOURS = [
   "rgba(210, 150, 200, 0.30)",
   "rgba(180, 180, 230, 0.30)",
 ];
-const MODES = ["view", "wall", "opening", "delete", "room", "surface", "object", "pose", "go", "pin"];
+const MODES = ["view", "wall", "opening", "delete", "room", "surface", "object", "join", "pose", "go", "pin"];
 // The furniture kinds `mapping/home_map.py::OBJECT_KINDS` accepts. Closed on purpose: the server
 // refuses a spelling it does not know, so the menu is the only place a new kind may appear (H3).
 const OBJECT_KINDS = ["cabinet", "counter", "sofa", "table", "shelf", "other"];
@@ -192,6 +192,7 @@ export const map = {
           <button id="mp-mode-room" class="tiny">Room</button>
           <button id="mp-mode-surface" class="tiny">Surface</button>
           <button id="mp-mode-object" class="tiny">Object</button>
+          <button id="mp-mode-join" class="tiny">Join</button>
           <button id="mp-mode-pose" class="tiny">Pose</button>
           <button id="mp-mode-go" class="tiny">Go</button>
           <button id="mp-mode-pin" class="tiny">Pin</button>
@@ -209,6 +210,8 @@ export const map = {
           </label>
           <button id="mp-room-update" class="tiny" disabled>Update room</button>
           <span class="chip" id="mp-room-detail">room: -</span>
+          <button id="mp-join-confirm" class="tiny" disabled>Confirm join</button>
+          <span class="chip" id="mp-join-status">join: -</span>
           <select id="mp-object-kind" class="tiny">
             ${OBJECT_KINDS.map((kind) => `<option value="${kind}">${kind}</option>`).join("")}
           </select>
@@ -274,6 +277,10 @@ export const map = {
     let cursorPoint = null;
     let selected = null;
     let measured = {};
+    // H8: Join mode picks two drawn doorways, asks the device to propose the joint, and adds the
+    // confirmed proposal to `document.joints` as one Undo step (unsaved until Save to device).
+    let joinFirst = null;
+    let joinProposal = null;
     // M5: the live pose exactly as `GET /map` publishes it - already in the document's frame - and the
     // ghost the user dragged. The ghost is separate on purpose: a finger on a canvas is not a
     // measurement, and a drop that was not confirmed must not move the origin the map is built on.
@@ -308,6 +315,7 @@ export const map = {
           surfaces: document_.surfaces || [],
           places: document_.places || [],
           objects: document_.objects || [],
+          joints: document_.joints || [],
         })
       );
       if (history.length > 50) history.shift();
@@ -324,11 +332,16 @@ export const map = {
       // An object is a user section too: a snapshot that skipped it would make Undo *add* the last
       // piece of furniture back rather than remove it (H3).
       document_.objects = previous.objects || [];
+      // A join is a user section too: Undo puts back the document a step ago, not a subset of it.
+      document_.joints = previous.joints || [];
+      joinFirst = null;
+      joinProposal = null;
       // A snapshot restores the arrays, so an item the user had selected is gone: holding the old
       // object would leave the keep-out button acting on a room that is no longer in the document.
       selected = null;
       lasso = null;
       refreshKeepOut();
+      refreshJoin();
       markDirty(true);
       render();
     }
@@ -348,6 +361,12 @@ export const map = {
       if (next !== "pose") ghost = null;
       // A preview belongs to `Go` for the same reason: it is a route nobody asked for yet.
       if (next !== "go") preview = null;
+      // A join proposal is likewise dropped when the mode leaves Join: a proposal nobody confirmed
+      // must not be confirmed later by a click meant for something else.
+      if (next !== "join") {
+        joinFirst = null;
+        joinProposal = null;
+      }
       for (const name of MODES) {
         const button = root.querySelector(`#mp-mode-${name}`);
         if (button) button.classList.toggle("active", name === next);
@@ -355,6 +374,7 @@ export const map = {
       canvas.style.cursor = next === "view" ? "grab" : "crosshair";
       refreshPoseButtons();
       refreshSend();
+      refreshJoin();
       render();
     }
 
@@ -369,6 +389,8 @@ export const map = {
     const keepOutButton = root.querySelector("#mp-keepout");
     const roomUpdateButton = root.querySelector("#mp-room-update");
     const roomDetailChip = root.querySelector("#mp-room-detail");
+    const joinConfirmButton = root.querySelector("#mp-join-confirm");
+    const joinStatusChip = root.querySelector("#mp-join-status");
 
     function refreshSurface() {
       const value = measured[surfacePick.value];
@@ -441,6 +463,81 @@ export const map = {
       error.textContent = "";
       markDirty(true);
       refreshKeepOut();
+      render();
+    }
+
+    function refreshJoin() {
+      // Confirm only means something with a proposal and in Join, the same rule Confirm position
+      // and Send route follow.
+      joinConfirmButton.disabled = !(mode === "join" && joinProposal);
+      if (mode !== "join") {
+        joinStatusChip.textContent = "join: -";
+        joinStatusChip.title = "";
+        return;
+      }
+      if (joinProposal) {
+        joinStatusChip.textContent = `join: ${joinProposal.a_opening} <-> ${joinProposal.b_opening}`;
+        joinStatusChip.title = "proposed; press Confirm join to add it to the document";
+      } else if (joinFirst) {
+        joinStatusChip.textContent = `join: ${joinFirst} + pick a second doorway`;
+        joinStatusChip.title = "";
+      } else {
+        joinStatusChip.textContent = "join: pick two doorways";
+        joinStatusChip.title = "";
+      }
+    }
+
+    async function pickJoinOpening(point) {
+      // A join is proposed from a shared doorway and confirmed by the user (H7/H8): the device
+      // computes the transform, nothing is added to the document until Confirm join.
+      error.textContent = "";
+      const hit = nearestSegment(point, HIT_PX / view.scale);
+      const opening = hit && hit.kind === "opening" ? hit.item : null;
+      if (!opening) {
+        error.textContent = "click a drawn doorway to join it";
+        return;
+      }
+      if (joinFirst === null) {
+        joinFirst = opening.id;
+        joinProposal = null;
+        refreshJoin();
+        render();
+        return;
+      }
+      if (opening.id === joinFirst) {
+        error.textContent = "pick a doorway in the other room";
+        return;
+      }
+      const a_opening = joinFirst;
+      joinFirst = null;
+      joinProposal = null;
+      try {
+        const answer = await api("/map/join/propose", {
+          method: "POST",
+          body: JSON.stringify({ a_opening, b_opening: opening.id }),
+        });
+        joinProposal = answer && answer.joint ? answer.joint : null;
+        if (!joinProposal) error.textContent = "the device offered no join for those doorways";
+      } catch (err) {
+        const payload = err.payload || {};
+        const problems = Array.isArray(payload.problems) ? payload.problems.join("; ") : "";
+        error.textContent = payload.detail
+          ? `${payload.error || "refused"}: ${problems || payload.detail}`
+          : errorText(err);
+      }
+      refreshJoin();
+      render();
+    }
+
+    function confirmJoin() {
+      if (!joinProposal || !document_) return;
+      pushHistory();
+      document_.joints = [...(document_.joints || []), joinProposal];
+      joinProposal = null;
+      joinFirst = null;
+      error.textContent = "";
+      markDirty(true);
+      refreshJoin();
       render();
     }
 
@@ -1424,6 +1521,48 @@ export const map = {
     }
 
 
+    function drawJoints(ctx) {
+      // A drawn joint links two doorways; the transform that seats the second room is the device's
+      // business (`resolve_room_frames`), so the console shows the link and not a second placement.
+      const joints = (document_ && document_.joints) || [];
+      if (!joints.length) return;
+      const openings = (document_ && document_.openings) || [];
+      ctx.save();
+      ctx.strokeStyle = "#8fb8a8";
+      ctx.fillStyle = "#8fb8a8";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.font = "10px ui-sans-serif, system-ui";
+      ctx.textAlign = "center";
+      for (const joint of joints) {
+        const a = openings.find((item) => item.id === joint.a_opening);
+        const b = openings.find((item) => item.id === joint.b_opening);
+        if (
+          !a ||
+          !b ||
+          !Array.isArray(a.a) ||
+          !Array.isArray(a.b) ||
+          !Array.isArray(b.a) ||
+          !Array.isArray(b.b)
+        )
+          continue;
+        const [ax, ay] = screen(
+          (Number(a.a[0]) + Number(a.b[0])) / 2,
+          (Number(a.a[1]) + Number(a.b[1])) / 2
+        );
+        const [bx, by] = screen(
+          (Number(b.a[0]) + Number(b.b[0])) / 2,
+          (Number(b.a[1]) + Number(b.b[1])) / 2
+        );
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.fillText("joined", (ax + bx) / 2, (ay + by) / 2 - 5);
+      }
+      ctx.restore();
+    }
+
     function drawTrail(ctx) {
       // Behind everything and faint: a breadcrumb is context for where the dog is, not a feature of its
       // own. Drawn from `GET /map`'s `trail`, which the device already swapped into this frame (#347).
@@ -1694,6 +1833,7 @@ export const map = {
       if (layers.has("walls")) {
         drawWalls(ctx);
         drawOpenings(ctx);
+        drawJoints(ctx);
       }
       if (layers.has("places")) drawPins(ctx);
       drawDraft(ctx);
@@ -1825,6 +1965,7 @@ export const map = {
     });
     root.querySelector("#mp-keepout").addEventListener("click", toggleKeepOut);
     root.querySelector("#mp-room-update").addEventListener("click", updateSelectedRoom);
+    joinConfirmButton.addEventListener("click", confirmJoin);
     root.querySelector("#mp-pin-here").addEventListener("click", teachHere);
     confirmButton.addEventListener("click", confirmPose);
     cancelButton.addEventListener("click", () => {
@@ -1893,6 +2034,10 @@ export const map = {
       }
       if (mode === "object") {
         placeObject(point);
+        return;
+      }
+      if (mode === "join") {
+        pickJoinOpening(point);
         return;
       }
       if (mode === "room" || mode === "surface") {

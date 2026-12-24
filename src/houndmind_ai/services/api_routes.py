@@ -48,6 +48,7 @@ from houndmind_ai.services.api_logs import _logs, _support_bundle
 from houndmind_ai.services.api_map import (
     _map,
     _map_go,
+    _map_join_propose,
     _map_pose,
     _map_preview,
     _map_room_run,
@@ -126,6 +127,7 @@ ROUTES: tuple[tuple[str, str, str | None, Any], ...] = (
     ("POST", "/map/go", "move", _map_go),
     ("POST", "/map/room/run", "move", _map_room_run),
     ("POST", "/map/preview", "state:read", _map_preview),
+    ("POST", "/map/join/propose", "state:read", _map_join_propose),
     ("GET", "/modules", "state:read", _modules),
     ("GET", "/repertoire", "state:read", _repertoire),
     ("GET", "/routines", "state:read", _routines_list),
