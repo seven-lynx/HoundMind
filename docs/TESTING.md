@@ -36,6 +36,17 @@ that order.
 - **A default the user relies on is a test.** `tests/test_shipped_defaults.py` reads
   `config/settings.jsonc` raw and asserts the value, so a shipped default cannot drift back silently.
 
+## Credential scan
+
+`tests/test_secrets_guard.py` scans every file `git ls-files` returns for provider token shapes
+(AWS, GitHub, Slack, OpenAI, Google and a private-key header) and for quoted credential assignments
+whose value carries a digit. It also walks every reachable commit with `git log -G` for the token
+shapes and reads commit messages for them, so a credential in the tree or in history fails the
+suite. Placeholders, code expressions, paths and letters-only values are skipped by the same rules
+the ship guard uses; a finding names the file, line and rule and never the matched value. It runs
+in CI through `pytest`, closing the secrets scan of release-readiness RR-15 over the tracked tree
+and reachable history.
+
 ## What CI cannot prove
 
 CI runs Python **3.11** on `ubuntu-latest`, with no hardware. That leaves four kinds of claim it
