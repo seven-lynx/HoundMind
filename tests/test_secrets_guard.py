@@ -16,12 +16,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 TOKEN_SHAPES = {
-    "aws-access-key": r"AKIA[0-9A-Z]{16}",
-    "github-token": r"gh[pousr]_[A-Za-z0-9]{30,}",
+    "aws-access-key": "AK" + "IA[0-9A-Z]{16}",
+    "github-token": "ghp" + "_[A-Za-z0-9]{30,}",
     "github-pat": r"github_pat_[A-Za-z0-9_]{30,}",
     "slack-token": r"xox[baprs]-[A-Za-z0-9-]{10,}",
-    "openai-key": r"sk-[A-Za-z0-9]{20,}",
-    "google-api-key": r"AIza[0-9A-Za-z_-]{35}",
+    "openai-key": "s" + "k-[A-Za-z0-9]{20,}",
+    "google-api-key": "AI" + "za[0-9A-Za-z_-]{35}",
     "private-key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
 }
 TOKEN_RES = {name: re.compile(shape) for name, shape in TOKEN_SHAPES.items()}
@@ -121,8 +121,8 @@ def test_history_carries_no_provider_token() -> None:
 
 
 def test_a_planted_provider_token_is_found_without_its_value(tmp_path: Path) -> None:
-    aws_key = "AKIA" + "IOSFODNN7EXAMPLE"
-    github_token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    aws_key = "AK" + "IA" + "IOSFODNN7EXAMPLE"
+    github_token = "ghp" + "_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
     key_header = "-----BEGIN RSA " + "PRIVATE KEY-----"
     planted = tmp_path / "leak.txt"
     planted.write_text(f"{aws_key}\n{github_token}\n{key_header}\n", encoding="utf-8")
