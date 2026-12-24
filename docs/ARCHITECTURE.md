@@ -79,7 +79,7 @@ src/houndmind_ai/
   navigation/ scanning.py  obstacle_avoidance.py  orientation.py  place_navigator.py
               localization.py  odometry.py  place_recognition.py  room_context.py
               route_follower.py  home_return.py
-  mapping/    mapper.py  path_planner.py  home_map.py  planner.py  rooms.py  room_scale.py
+  mapping/    mapper.py  path_planner.py  home_map.py  planner.py  rooms.py  room_scale.py  room_run.py
   behavior/   fsm.py  library.py  registry.py  attention.py  habituation.py  routine_runner.py
               training.py
   perception/ fusion.py  place_views.py

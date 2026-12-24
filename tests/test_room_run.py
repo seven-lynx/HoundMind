@@ -6,14 +6,18 @@ with a fake room and recorded evidence - no hardware, no motion.
 
 from __future__ import annotations
 
+import asyncio
 import math
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
-from houndmind_ai.kernel.commands import Source
+from houndmind_ai.kernel.commands import CommandBus, Source
 from houndmind_ai.kernel.intents import IntentBoard
 from houndmind_ai.logging.event_logger import EventLoggerModule
 from houndmind_ai.mapping.room_run import RoomRun, RoomRunModule, find_room, surface_for
+from houndmind_ai.services.api import API_PREFIX, ControlPlane, create_app
+from houndmind_ai.services.settings import ApiSettings
 
 ROOM_CM = 400.0
 ROOM = [[0, 0], [ROOM_CM, 0], [ROOM_CM, ROOM_CM], [0, ROOM_CM]]
@@ -397,3 +401,88 @@ def test_the_event_log_snapshot_carries_the_room_run_record() -> None:
     module.tick(context)
 
     assert module._events[-1]["room_run"] == record
+
+
+def _plane(tmp_path, *, tier: str = "user", room: dict | None = None):
+    class _ApiContext:
+        def __init__(self, settings: dict) -> None:
+            self.data = {"settings": settings, "module_statuses": {}, "trace_id": "trace-run"}
+
+        def get(self, key, default=None):
+            return self.data.get(key, default)
+
+        def set(self, key, value) -> None:
+            self.data[key] = value
+
+    settings = {"mapping": {"home_map_path": str(tmp_path / "home_map.json"), "cell_size_cm": 10.0}}
+    plane = ControlPlane(
+        _ApiContext(settings),
+        ApiSettings(
+            host="127.0.0.1",
+            port=0,
+            token_path=str(tmp_path / "api_token"),
+            pairing_enabled=False,
+        ),
+        CommandBus(),
+    )
+    plane.context.set(
+        "home_map", _document(room=_measured_room() if room is None else room, surfaces=[SURFACE])
+    )
+    plane.context.set(
+        "localization",
+        {"tier": tier, "frame": "odometry", "pose": {"x": 200.0, "y": 200.0, "yaw_deg": 0.0}},
+    )
+    headers = {"Authorization": f"Bearer {plane.tokens.ensure()}"}
+    return plane, headers
+
+
+def _post_room_run(plane, headers, body: dict) -> tuple[int, dict]:
+    async def scenario() -> tuple[int, dict]:
+        async with TestClient(TestServer(create_app(plane))) as client:
+            response = await client.post(
+                f"{API_PREFIX}/map/room/run", headers=headers, json=body
+            )
+            return response.status, await response.json()
+
+    return asyncio.run(scenario())
+
+
+def test_post_map_room_run_sets_the_request_for_a_confirmed_pose(tmp_path) -> None:
+    plane, headers = _plane(tmp_path)
+
+    status, body = _post_room_run(plane, headers, {"room_id": "kitchen", "mode": "confirm"})
+
+    assert status == 202
+    assert body == {"accepted": True, "room_id": "kitchen", "mode": "confirm"}
+    assert plane.context.get("room_run_request") == {"room_id": "kitchen", "mode": "confirm"}
+
+
+def test_post_map_room_run_stop_sets_the_stop_request(tmp_path) -> None:
+    plane, headers = _plane(tmp_path)
+    status, body = _post_room_run(plane, headers, {"stop": True})
+    assert status == 202 and body["stop"] is True
+    assert plane.context.get("room_run_request") == {"stop": True}
+
+
+def test_post_map_room_run_refuses_an_unconfirmed_pose(tmp_path) -> None:
+    plane, headers = _plane(tmp_path, tier="dead_reckoning")
+    status, body = _post_room_run(plane, headers, {"room_id": "kitchen"})
+    assert status == 409
+    assert body["error"] == "no_confirmed_pose"
+    assert plane.context.get("room_run_request") is None
+
+
+def test_post_map_room_run_refuses_a_room_with_no_region(tmp_path) -> None:
+    plane, headers = _plane(tmp_path, room={"id": "kitchen", "name": "Kitchen"})
+    status, body = _post_room_run(plane, headers, {"room_id": "kitchen"})
+    assert status == 409
+    assert body["error"] == "no_region"
+    assert plane.context.get("room_run_request") is None
+
+
+def test_post_map_room_run_refuses_a_second_run_in_flight(tmp_path) -> None:
+    plane, headers = _plane(tmp_path)
+    plane.context.set("room_run", {"state": "collecting", "room": "Kitchen"})
+    status, body = _post_room_run(plane, headers, {"room_id": "kitchen"})
+    assert status == 409
+    assert body["error"] == "conflict"

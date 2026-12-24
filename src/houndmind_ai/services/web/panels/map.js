@@ -169,6 +169,7 @@ export const map = {
             <span class="chip" id="mp-rev">rev -</span>
             <span class="chip" id="mp-pose-tier">pose: -</span>
             <span class="chip" id="mp-route"></span>
+            <span class="chip" id="mp-room-run-state"></span>
             <span class="chip" id="mp-health">map: -</span>
           </div>
         </div>
@@ -198,6 +199,7 @@ export const map = {
           <button id="mp-pose-confirm" class="tiny" disabled>Confirm position</button>
           <button id="mp-pose-cancel" class="tiny" disabled>Cancel</button>
           <button id="mp-send" class="tiny" disabled>Send route</button>
+          <button id="mp-room-run" class="tiny">Run room</button>
           <input id="mp-room-name" class="tiny" placeholder="room name" style="width:7.5rem">
           <label class="tiny" style="margin:0">room size cm
             <input id="mp-room-width" type="number" min="0" step="5" placeholder="width"
@@ -252,6 +254,8 @@ export const map = {
     const confirmButton = root.querySelector("#mp-pose-confirm");
     const cancelButton = root.querySelector("#mp-pose-cancel");
     const sendButton = root.querySelector("#mp-send");
+    const roomRunChip = root.querySelector("#mp-room-run-state");
+    const roomRunButton = root.querySelector("#mp-room-run");
     const healthChip = root.querySelector("#mp-health");
 
     let view = loadView();
@@ -941,6 +945,39 @@ export const map = {
           : errorText(err);
       }
     }
+
+    async function runRoom() {
+      // One room at a time on the dog: the button starts a run for the selected room, and turns
+      // into Stop while a run is in flight (`/state.room_run`).
+      error.textContent = "";
+      const live = root.dataset.roomRunState || "";
+      const running = live === "collecting" || live === "paused_outside_region";
+      try {
+        if (running) {
+          await api("/map/room/run", { method: "POST", body: JSON.stringify({ stop: true }) });
+          note.textContent = "room run stopped";
+        } else {
+          const room = selected && selected.kind === "room" ? selected.item : null;
+          if (!room) {
+            error.textContent = "select a room first: View and click inside it";
+            return;
+          }
+          await api("/map/room/run", {
+            method: "POST",
+            body: JSON.stringify({ room_id: room.id, mode: "confirm" }),
+          });
+          note.textContent = `room run requested for ${room.name || room.id}`;
+        }
+        render();
+      } catch (err) {
+        const payload = err.payload || {};
+        error.textContent = payload.detail
+          ? `${payload.error || "refused"}: ${payload.detail}`
+          : errorText(err);
+      }
+    }
+
+    root.querySelector("#mp-room-run").addEventListener("click", runRoom);
 
     async function confirmPose() {
       if (!ghost || !document_) return;
@@ -1874,6 +1911,20 @@ export const map = {
         // alternative was a second copy of the frame rule living in JavaScript.
         const tier = store && store.localization ? String(store.localization.tier || "") : "";
         poseChip.textContent = `pose: ${tier || "-"}`;
+        const roomRun = store && store.room_run;
+        if (roomRun && roomRun.state) {
+          root.dataset.roomRunState = String(roomRun.state);
+          const refusal = roomRun.refusal ? ` (${roomRun.refusal})` : "";
+          roomRunChip.textContent = `room run: ${roomRun.state}${refusal}`;
+          roomRunChip.title = String(roomRun.reason || "");
+          const running = roomRun.state === "collecting" || roomRun.state === "paused_outside_region";
+          roomRunButton.textContent = running ? "Stop room run" : "Run room";
+        } else {
+          root.dataset.roomRunState = "";
+          roomRunChip.textContent = "";
+          roomRunChip.title = "";
+          roomRunButton.textContent = "Run room";
+        }
         const route = store && store.route;
         if (route && route.state === "refused") {
           routeChip.textContent = `route refused: ${route.refusal || "no_path"}`;

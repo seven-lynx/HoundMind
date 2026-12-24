@@ -489,6 +489,14 @@ A preview is what a keep-out room finally refuses: a goal inside one answers `go
 that crosses one `route_in_keep_out`, both naming the room. A dog already standing inside a keep-out room is
 still allowed to plan its way out — the room keeps the dog out, it does not trap it.
 
+**Run room (H6).** Select a room in `View` (the amber outline) and press **Run room**: the panel posts
+`{room_id, mode: "confirm"}` to `POST /map/room/run`, and the button reads **Stop room run** while the
+run is in flight (`/state.room_run` state `collecting` or `paused_outside_region`). The header chip
+reads `room run: <state> (<refusal>)` with the detail in its tooltip, and the run stops on its own when
+the stride is measured or a criterion refuses. The device needs a confirmed pose first (`Pose` mode,
+**Confirm position**): a dead-reckoned pose answers `409 no_confirmed_pose` and the panel prints it
+instead of starting a walk the run cannot measure.
+
 **Pins: name the spot, and see its picture (M7).** `Pin` teaches a place. Click a point on the map, type a
 name, and the device answers with the new place **and the camera's picture of it**: the panel draws a ring
 with the name beside it and the 32x24 thumbnail above, and `GET /places` is where the picture comes from

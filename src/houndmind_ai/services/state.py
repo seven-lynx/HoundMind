@@ -428,6 +428,7 @@ def build_state(context, *, now: float | None = None) -> dict[str, object]:
         "perf": _perf(context),
         "session": _session(context),
         "route": context.get("route") if isinstance(context.get("route"), dict) else None,
+        "room_run": context.get("room_run") if isinstance(context.get("room_run"), dict) else None,
         "explore": _explore(context),
         "home_return": _home_return(context),
     }

@@ -168,8 +168,8 @@ class RoomRun:
         self._outside_samples = 0
         self._candidates: list[dict[str, Any]] = []
         self._candidate_keys: set[tuple[int, int]] = set()
-        self._margin = _finite(margin_cm)
-        self._margin = REGION_MARGIN_CM if self._margin is None else max(0.0, self._margin)
+        margin = _finite(margin_cm)
+        self._margin: float = REGION_MARGIN_CM if margin is None else max(0.0, margin)
         step = _finite(step_cm)
         self._step_cm = step if step is not None and step > 0.0 else DEFAULT_STEP_CM
         if not self._polygon:

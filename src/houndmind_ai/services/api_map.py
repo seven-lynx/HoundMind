@@ -1,8 +1,9 @@
 """The home-map surface, split out of `services/api.py` (AP5a).
 
-Five routes and the helpers only they call: the capped occupancy grid plus the versioned home-map
+Six routes and the helpers only they call: the capped occupancy grid plus the versioned home-map
 document (`GET /map`, `PUT /map`), the dog's position on the map (`PUT /map/pose`), the click that
-becomes a walk request (`POST /map/go`) and the read-only preview of that walk (`POST /map/preview`).
+becomes a walk request (`POST /map/go`), the read-only preview of that walk (`POST /map/preview`) and
+the room run (`POST /map/room/run`, H6).
 They move together because they share one frame — every point on the wire is in the **document's**
 frame, and the swap to the runtime's frame happens here, once, at the boundary (#347).
 
@@ -40,6 +41,7 @@ from houndmind_ai.mapping.home_map import (
 from houndmind_ai.mapping.planner import plan_route
 from houndmind_ai.mapping.rooms import (
     keep_out_room_at,
+    polygon_points,
     polyline_in_keep_out,
     room_label,
 )
@@ -645,5 +647,84 @@ async def _map_preview(request: web.Request) -> web.Response:
             "keep_out": None,
             "note": note,
         },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def _map_room_run(request: web.Request) -> web.Response:
+    """Start (or stop) one room run: `{"room_id", "mode"}` or `{"stop": true}` (H6).
+
+    `move`, because it walks the dog: the same scope `/map/go` and `/map/pose` carry. The run
+    controller is `mapping/room_run.py::RoomRunModule`; this route only validates the request
+    against the document and the live pose and leaves `room_run_request` for the module's next
+    tick. A refusal the module would publish is said **here** as a `409` so a client is not left
+    watching for a run that will not start: `no_pose`, `no_confirmed_pose` (the run needs the
+    `user` tier a `PUT /map/pose` produces), `conflict` (one run at a time) and `no_region` (a
+    room without a drawn polygon cannot hold a run).
+    """
+    plane = _plane(request)
+    body = await _json_body(request)
+    if body.get("stop") is True:
+        plane.context.set("room_run_request", {"stop": True})
+        return web.json_response(
+            {"accepted": True, "stop": True}, status=202, headers={"Cache-Control": "no-store"}
+        )
+    room_id = body.get("room_id")
+    if not isinstance(room_id, str) or not room_id.strip():
+        return web.json_response(
+            {"error": "bad_request", "detail": "room_id must be a non-empty string"}, status=400
+        )
+    room_id = room_id.strip()
+    mode = str(body.get("mode") or "confirm")
+    if mode not in ("confirm", "discover"):
+        return web.json_response(
+            {"error": "bad_request", "detail": "mode must be confirm or discover"}, status=400
+        )
+
+    localization, tier = _localization_of(plane.context)
+    if not _has_pose(localization):
+        return _no_pose_response(tier)
+    if tier != "user":
+        return web.json_response(
+            {
+                "error": "no_confirmed_pose",
+                "tier": tier or None,
+                "detail": "confirm the dog's position on the map first (PUT /map/pose)",
+            },
+            status=409,
+        )
+    running = plane.context.get("room_run")
+    if isinstance(running, dict) and running.get("state") in (
+        "collecting",
+        "paused_outside_region",
+    ):
+        return web.json_response(
+            {
+                "error": "conflict",
+                "detail": "a room run is already in flight",
+                "current": running,
+            },
+            status=409,
+        )
+    document = _map_document(plane.context) or {}
+    rooms = document.get("rooms")
+    room = None
+    if isinstance(rooms, list):
+        for entry in rooms:
+            if isinstance(entry, dict) and str(entry.get("id")) == room_id:
+                room = entry
+                break
+    if room is None or not polygon_points(room.get("polygon")):
+        return web.json_response(
+            {
+                "error": "no_region",
+                "detail": f"room {room_id!r} has no drawn region to patrol",
+            },
+            status=409,
+        )
+    plane.context.set("room_run_request", {"room_id": room_id, "mode": mode})
+    return web.json_response(
+        {"accepted": True, "room_id": room_id, "mode": mode},
+        status=202,
         headers={"Cache-Control": "no-store"},
     )

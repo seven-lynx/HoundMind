@@ -10,6 +10,14 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The room run, offline half (H6)** - `mapping/room_run.py` adds the pure `RoomRun` controller and
+  `RoomRunModule`: `POST /map/room/run` (`move`) starts a patrol inside a drawn room with a confirmed
+  pose, gates every forward through `step_inside_region` (`step_leaves_region`/`region_edge`), counts
+  `samples_outside_region` without feeding them to `RoomScale`, holds an outside pose with `stop` at
+  `Source.SYSTEM` (`paused_outside_region`), and reports `step_cm_source: measured:<surface>` only from
+  a measured verdict. The run publishes `room_run` on `/state`, leaves one `room_run` record in the
+  event log, has its button in the map panel, and never writes `config/settings.jsonc`. The owner's
+  run on the dog is still H6's remaining half.
 - **The console's panels, release goals and announcement plan are documented** - the console had no
   committed screenshots, no page stating what a release must prove, and no announcement or support
   owner for release day (RR-26, RR-01, RR-33). `docs/screenshots/` now carries a 1280x800 capture of
