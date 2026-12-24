@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from houndmind_ai.hal.iface import as_float, as_int
+from houndmind_ai.mapping.rooms import point_in_polygon
 
 __all__ = [
     "CURRENT_VERSION",
@@ -49,6 +50,7 @@ __all__ = [
     "document_point_to_runtime",
     "load_home_map",
     "map_path",
+    "propose_joint",
     "resolve_room_frames",
     "runtime_point_to_document",
     "scale_source_for",
@@ -859,6 +861,171 @@ def _joint_problems(joints: Sequence[Any], openings: Any, rooms: Any) -> list[st
                 "and, if the room is turned, a numeric rotation_deg"
             )
     return problems
+
+
+def _rotate_point(point: tuple[float, float], degrees: float) -> tuple[float, float]:
+    """A point turned about the origin by `degrees`, positive from +x toward +y."""
+    if not degrees:
+        return point
+    theta = math.radians(degrees)
+    cos, sin = math.cos(theta), math.sin(theta)
+    return (point[0] * cos - point[1] * sin, point[0] * sin + point[1] * cos)
+
+
+def _opening_points(entry: Mapping[str, Any]) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    start = _point(entry.get("a"))
+    end = _point(entry.get("b"))
+    if start is None or end is None:
+        return None
+    return start, end
+
+
+def _room_centroid(room: Mapping[str, Any]) -> tuple[float, float] | None:
+    polygon = room.get("polygon")
+    if isinstance(polygon, (str, bytes)) or not isinstance(polygon, Sequence):
+        return None
+    points = [point for point in (_point(raw) for raw in polygon) if point is not None]
+    if not points:
+        return None
+    return (
+        sum(point[0] for point in points) / len(points),
+        sum(point[1] for point in points) / len(points),
+    )
+
+
+def _room_for_point(
+    point: tuple[float, float], rooms: Sequence[Mapping[str, Any]]
+) -> Mapping[str, Any] | None:
+    """The first drawn room whose polygon contains `point` - `rooms.room_at`'s rule."""
+    for room in rooms:
+        room_id = room.get("id")
+        if not isinstance(room_id, str) or not room_id:
+            continue
+        if isinstance(room.get("polygon"), (str, bytes)):
+            continue
+        if point_in_polygon(point, room.get("polygon")):
+            return room
+    return None
+
+
+def _side_of(start: tuple[float, float], end: tuple[float, float], point: tuple[float, float]) -> float:
+    return (end[0] - start[0]) * (point[1] - start[1]) - (end[1] - start[1]) * (point[0] - start[0])
+
+
+def _rounded(value: float) -> float:
+    rounded = round(value, 3)
+    return 0.0 if rounded == 0 else rounded
+
+
+def propose_joint(
+    document: Any, a_opening: Any, b_opening: Any
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Propose a joint from two drawn doorways, or name why it cannot be made (H8).
+
+    Each doorway belongs to the first room whose polygon contains its midpoint (the rule
+    `rooms.room_at` uses). The proposal aligns the two doorways' midpoints and directions, and
+    chooses the of-two turn (same or reversed) that puts `b_room`'s centroid on the opposite side of
+    `a_room`'s doorway line from `a_room`'s - so the two rooms meet across the shared doorway
+    rather than sitting on top of each other. The result is an ordinary `joints` entry; nothing here
+    saves it, and `validate_document` still judges the document it lands in.
+    """
+    doc = document if isinstance(document, Mapping) else {}
+    openings = _section_entries(doc.get("openings"))
+    rooms = _section_entries(doc.get("rooms"))
+    joints = _section_entries(doc.get("joints"))
+    a_id = a_opening if isinstance(a_opening, str) else ""
+    b_id = b_opening if isinstance(b_opening, str) else ""
+    if a_id == "" or b_id == "":
+        return None, ["two doorway ids are required"]
+    if a_id == b_id:
+        return None, [f"doorway {a_id!r} cannot be joined to itself"]
+    by_id = {
+        entry.get("id"): entry
+        for entry in openings
+        if isinstance(entry.get("id"), str)
+    }
+    first = by_id.get(a_id)
+    second = by_id.get(b_id)
+    problems: list[str] = []
+    if first is None:
+        problems.append(f"opening {a_id!r} is not drawn")
+    if second is None:
+        problems.append(f"opening {b_id!r} is not drawn")
+    if problems:
+        return None, problems
+    first_points = _opening_points(first) if first is not None else None
+    second_points = _opening_points(second) if second is not None else None
+    if first_points is None:
+        problems.append(f"opening {a_id!r} needs two readable endpoints")
+    if second_points is None:
+        problems.append(f"opening {b_id!r} needs two readable endpoints")
+    if problems or first_points is None or second_points is None:
+        return None, problems
+    a_start, a_end = first_points
+    b_start, b_end = second_points
+    a_mid = ((a_start[0] + a_end[0]) / 2.0, (a_start[1] + a_end[1]) / 2.0)
+    b_mid = ((b_start[0] + b_end[0]) / 2.0, (b_start[1] + b_end[1]) / 2.0)
+    a_room = _room_for_point(a_mid, rooms)
+    b_room = _room_for_point(b_mid, rooms)
+    if a_room is None:
+        problems.append(f"opening {a_id!r} is not inside a drawn room")
+    if b_room is None:
+        problems.append(f"opening {b_id!r} is not inside a drawn room")
+    if problems or a_room is None or b_room is None:
+        return None, problems
+    a_room_id = str(a_room["id"])
+    b_room_id = str(b_room["id"])
+    if a_room_id == b_room_id:
+        return None, [f"openings {a_id!r} and {b_id!r} belong to the same room {a_room_id!r}"]
+    for joint in joints:
+        pair = {joint.get("a_opening"), joint.get("b_opening")}
+        if pair == {a_id, b_id}:
+            label = joint.get("id") if isinstance(joint.get("id"), str) else "a joint"
+            return None, [f"openings {a_id!r} and {b_id!r} are already joined by {label!r}"]
+    a_vec = (a_end[0] - a_start[0], a_end[1] - a_start[1])
+    b_vec = (b_end[0] - b_start[0], b_end[1] - b_start[1])
+    if math.hypot(*a_vec) == 0 or math.hypot(*b_vec) == 0:
+        return None, ["a joined doorway needs two distinct endpoints"]
+    a_centroid = _room_centroid(a_room)
+    b_centroid = _room_centroid(b_room)
+    if a_centroid is None or b_centroid is None:
+        return None, ["a joined room needs a readable polygon"]
+    angle = math.degrees(math.atan2(a_vec[1], a_vec[0]) - math.atan2(b_vec[1], b_vec[0]))
+    a_side = _side_of(a_start, a_end, a_centroid)
+    chosen = angle if a_side == 0 else angle + 180.0
+    if a_side != 0:
+        relative = (b_centroid[0] - b_mid[0], b_centroid[1] - b_mid[1])
+        for candidate in (angle, angle + 180.0):
+            turned = _rotate_point(relative, candidate)
+            side_b = a_vec[0] * turned[1] - a_vec[1] * turned[0]
+            if a_side * side_b < 0:
+                chosen = candidate
+                break
+    rotation = (chosen + 180.0) % 360.0 - 180.0
+    if rotation == -180.0:
+        rotation = 180.0
+    rotation = _rounded(rotation)
+    turned_mid = _rotate_point(b_mid, rotation)
+    translate = [_rounded(a_mid[0] - turned_mid[0]), _rounded(a_mid[1] - turned_mid[1])]
+    base = f"joint_{a_room_id}_{b_room_id}"
+    taken = {joint.get("id") for joint in joints}
+    joint_id = base
+    suffix = 2
+    while joint_id in taken:
+        joint_id = f"{base}_{suffix}"
+        suffix += 1
+    entry: dict[str, Any] = {
+        "id": joint_id,
+        "a_room": a_room_id,
+        "a_opening": a_id,
+        "b_room": b_room_id,
+        "b_opening": b_id,
+        "transform": {"translate_cm": translate, "rotation_deg": rotation},
+    }
+    refused = _joint_problems([entry], doc.get("openings"), doc.get("rooms"))
+    if refused:
+        return None, refused
+    return entry, []
 
 
 def validate_document(raw: Any) -> HomeMapLoad:

@@ -162,6 +162,7 @@ what stops the guard from looking redundant (`#39`).
 | `POST` | `/api/v1/map/go` | `move` | send the dog to a point: body `{"x_cm", "y_cm"}` in the document frame, handed to `route_follower` as `route_request`; `409 no_pose` with no pose to plan from, `409 conflict` while a route walks (M5). The follower refuses a keep-out room in `route` — `goal_in_keep_out` / `route_in_keep_out` — so a client that skips the preview still cannot walk through one (M6) |
 | `POST` | `/api/v1/map/room/run` | `move` | start one room run: body `{"room_id", "mode": "confirm"|"discover"}` (mode defaults to `confirm`), or `{"stop": true}` to end it. `409 no_pose` with no pose, `409 no_confirmed_pose` until `PUT /map/pose` has confirmed the origin, `409 conflict` while a run is in flight, `409 no_region` for a room with no drawn polygon; `202 {"accepted": true}` leaves `room_run_request` for `RoomRunModule` (H6) |
 | `POST` | `/api/v1/map/preview` | `state:read` | what a walk to a point would look like: body `{"x_cm", "y_cm"}` in the document frame; waypoints, `distance_cm`, or a named refusal — `goal_in_keep_out` / `route_in_keep_out` name the room (M6) |
+| `POST` | `/api/v1/map/join/propose` | `state:read` | propose a joint between two drawn doorways without writing anything (H8): body `{"a_opening", "b_opening"}`, answer `{"joint": {...}}` - an ordinary `joints` entry the console confirms into `document.joints` and saves through `PUT /map`; an unknown opening, one room twice or a pair already joined is `400` with `problems` naming it |
 | `GET` | `/api/v1/modules` | `state:read` | every module: `ok`/`degraded`/`disabled`/`failed` + reason |
 | `GET` | `/api/v1/repertoire` | `state:read` | every action this dog can run, with its class and params ([§3](#3-commands)) |
 | `GET` | `/api/v1/routines` | `state:read` | every routine the runner loaded, the files it refused, and the run in progress ([§3](#3-commands)) |
@@ -384,6 +385,15 @@ on finish leaves one `room_run` record in the event log. Every forward step is j
 has a legal forward); a refused step is never published. A pose outside the room publishes `stop` at
 `Source.SYSTEM` and pauses the run until it is put back inside. Nothing writes
 `config/settings.jsonc`: a measured value is reported, never applied.
+
+`POST /map/join/propose` proposes a joint between two drawn doorways without writing anything (H8).
+It is a **read** - `state:read` - because the answer is a proposal: the console's Join mode picks two
+doorways, receives `{"joint": {"id", "a_room", "a_opening", "b_room", "b_opening", "transform"}}`,
+shows it, and only **Confirm join** adds it to `document.joints`; **Save to device** still owns
+`PUT /map`. Each doorway belongs to the first room whose polygon contains its midpoint, and the
+transform aligns the two doorways and seats `b_room` across the shared doorway from `a_room`. An
+opening no drawing answers, two openings in the same room, the same doorway twice or a pair already
+joined is a `400 bad_request` whose `problems` names the doorway or room.
 
 `GET /map` also carries the walk and the map's own account of itself (M6):
 

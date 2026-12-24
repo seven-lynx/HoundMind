@@ -10,6 +10,14 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The Map console's Join mode proposes and saves a joint between two drawn doorways (H8)** -
+  `POST /map/join/propose` (`state:read`) returns a `joints` entry from two drawn openings:
+  `mapping/home_map.py::propose_joint` finds the room each doorway belongs to and seats `b_room`
+  across the shared doorway from `a_room`, refusing an unknown doorway, two doorways in one room,
+  the same doorway twice or a pair already joined by name. The Map panel's `Join` mode picks two
+  doorways, shows the proposal, and **Confirm join** adds it to `document.joints` in one Undo step
+  (`Save to device` still writes it); a saved joint draws as a dashed link between its doorways.
+  Nothing on the device consumes a join yet.
 - **The suite scans for leaked credentials, in the tree and across history (RR-15)** -
 `tests/test_secrets_guard.py` scans every file `git ls-files` returns for provider token shapes
 (AWS, GitHub, Slack, OpenAI, Google and a private-key header) and for quoted credential assignments
