@@ -10,6 +10,13 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The suite scans for leaked credentials, in the tree and across history (RR-15)** -
+`tests/test_secrets_guard.py` scans every file `git ls-files` returns for provider token shapes
+(AWS, GitHub, Slack, OpenAI, Google and a private-key header) and for quoted credential assignments
+whose value carries a digit, and it walks every reachable commit and commit message with
+`git log -G` for the token shapes. Placeholders, code expressions, paths and letters-only values
+are skipped by the ship guard's rules; a finding names the file, line and rule and never the
+matched value. It runs in CI through `pytest`.
 - **The SE5 device soak report has a reader** - `python -m tools.soak_report <summary.md>` reads
 the report the supervised 30-minute soak writes and requires the four safety-stack phases in order
 (`sensor_health`, `safety`, `balance`, `health`), each with a non-zero sample count, tick Hz, tick
