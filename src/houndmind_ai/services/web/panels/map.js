@@ -48,7 +48,7 @@ const ROOM_COLOURS = [
   "rgba(210, 150, 200, 0.30)",
   "rgba(180, 180, 230, 0.30)",
 ];
-const MODES = ["view", "wall", "opening", "delete", "room", "surface", "object", "join", "pose", "go", "pin"];
+const MODES = ["view", "wall", "opening", "delete", "room", "surface", "object", "join", "ref", "pose", "go", "pin"];
 // The furniture kinds `mapping/home_map.py::OBJECT_KINDS` accepts. Closed on purpose: the server
 // refuses a spelling it does not know, so the menu is the only place a new kind may appear (H3).
 const OBJECT_KINDS = ["cabinet", "counter", "sofa", "table", "shelf", "other"];
@@ -64,6 +64,34 @@ function pointInPolygon(point, polygon) {
     }
   }
   return inside;
+}
+
+function roomSizeFromPair(polygon, first, second, realCm) {
+  // H8: an odd polygon has no width x depth box that describes it, so two picked points with a
+  // typed real distance scale the drawn extent into `size_cm`. The factor is a typed claim, not a
+  // measurement the dog made; H4's discovery run is what validates it.
+  const drawn = Math.hypot(second[0] - first[0], second[1] - first[1]);
+  if (!(drawn > 0)) return { size: null, reason: "pick two different points" };
+  if (!(Number(realCm) > 0)) {
+    return { size: null, reason: "type the real distance between the points" };
+  }
+  const points = Array.isArray(polygon) ? polygon : [];
+  if (points.length < 3) return { size: null, reason: "the room needs a drawn polygon" };
+  const xs = points.map((point) => Number(point[0])).filter(Number.isFinite);
+  const ys = points.map((point) => Number(point[1])).filter(Number.isFinite);
+  if (xs.length < 3 || ys.length < 3) {
+    return { size: null, reason: "the room polygon has no readable points" };
+  }
+  const width = Math.max(...xs) - Math.min(...xs);
+  const depth = Math.max(...ys) - Math.min(...ys);
+  if (!(width > 0) || !(depth > 0)) return { size: null, reason: "the room drawing has no extent" };
+  const factor = Number(realCm) / drawn;
+  const widthCm = Math.round(width * factor * 10) / 10;
+  const depthCm = Math.round(depth * factor * 10) / 10;
+  if (!(widthCm > 0) || !(depthCm > 0)) {
+    return { size: null, reason: "that reference distance is too short for a room" };
+  }
+  return { size: { width_cm: widthCm, depth_cm: depthCm }, reason: "" };
 }
 
 // Editing (#309): a wall is two centimetre points, an opening is a gap in one. Everything a person
@@ -193,6 +221,7 @@ export const map = {
           <button id="mp-mode-surface" class="tiny">Surface</button>
           <button id="mp-mode-object" class="tiny">Object</button>
           <button id="mp-mode-join" class="tiny">Join</button>
+          <button id="mp-mode-ref" class="tiny">Ref pair</button>
           <button id="mp-mode-pose" class="tiny">Pose</button>
           <button id="mp-mode-go" class="tiny">Go</button>
           <button id="mp-mode-pin" class="tiny">Pin</button>
@@ -212,6 +241,12 @@ export const map = {
           <span class="chip" id="mp-room-detail">room: -</span>
           <button id="mp-join-confirm" class="tiny" disabled>Confirm join</button>
           <span class="chip" id="mp-join-status">join: -</span>
+          <label class="tiny" style="margin:0">reference cm
+            <input id="mp-ref-cm" type="number" min="0" step="5" placeholder="real cm"
+              style="width:4.5rem;margin-left:.3rem">
+          </label>
+          <button id="mp-ref-apply" class="tiny" disabled>Set scale</button>
+          <span class="chip" id="mp-ref-status">ref: -</span>
           <select id="mp-object-kind" class="tiny">
             ${OBJECT_KINDS.map((kind) => `<option value="${kind}">${kind}</option>`).join("")}
           </select>
@@ -281,6 +316,9 @@ export const map = {
     // confirmed proposal to `document.joints` as one Undo step (unsaved until Save to device).
     let joinFirst = null;
     let joinProposal = null;
+    // H8: Ref pair picks two drawn points whose real distance the user knows; the ratio to the
+    // drawn distance scales the selected room's extent into `size_cm` (unsaved work, one Undo step).
+    let refPair = null;
     // M5: the live pose exactly as `GET /map` publishes it - already in the document's frame - and the
     // ghost the user dragged. The ghost is separate on purpose: a finger on a canvas is not a
     // measurement, and a drop that was not confirmed must not move the origin the map is built on.
@@ -336,12 +374,14 @@ export const map = {
       document_.joints = previous.joints || [];
       joinFirst = null;
       joinProposal = null;
+      refPair = null;
       // A snapshot restores the arrays, so an item the user had selected is gone: holding the old
       // object would leave the keep-out button acting on a room that is no longer in the document.
       selected = null;
       lasso = null;
       refreshKeepOut();
       refreshJoin();
+      refreshRef();
       markDirty(true);
       render();
     }
@@ -367,6 +407,7 @@ export const map = {
         joinFirst = null;
         joinProposal = null;
       }
+      if (next !== "ref") refPair = null;
       for (const name of MODES) {
         const button = root.querySelector(`#mp-mode-${name}`);
         if (button) button.classList.toggle("active", name === next);
@@ -375,6 +416,7 @@ export const map = {
       refreshPoseButtons();
       refreshSend();
       refreshJoin();
+      refreshRef();
       render();
     }
 
@@ -391,6 +433,9 @@ export const map = {
     const roomDetailChip = root.querySelector("#mp-room-detail");
     const joinConfirmButton = root.querySelector("#mp-join-confirm");
     const joinStatusChip = root.querySelector("#mp-join-status");
+    const refCm = root.querySelector("#mp-ref-cm");
+    const refApplyButton = root.querySelector("#mp-ref-apply");
+    const refStatusChip = root.querySelector("#mp-ref-status");
 
     function refreshSurface() {
       const value = measured[surfacePick.value];
@@ -402,6 +447,7 @@ export const map = {
       keepOutButton.disabled = !room;
       keepOutButton.textContent = `keep-out: ${room ? (room.keep_out ? "on" : "off") : "-"}`;
       refreshRoomDetail();
+      refreshRef();
     }
 
     function roomDetailText(room) {
@@ -538,6 +584,78 @@ export const map = {
       error.textContent = "";
       markDirty(true);
       refreshJoin();
+      render();
+    }
+
+    function refreshRef() {
+      // Set scale only means something in Ref pair, with a selected room, two picked points and a
+      // typed distance: the button must not offer a claim the mode cannot compute.
+      const room = selected && selected.kind === "room" ? selected.item : null;
+      const pair = refPair && refPair.first && refPair.second ? refPair : null;
+      const real = Number(refCm.value);
+      refApplyButton.disabled = !(mode === "ref" && room && pair && real > 0);
+      if (mode !== "ref") {
+        refStatusChip.textContent = "ref: -";
+        refStatusChip.title = "";
+        return;
+      }
+      if (!room) {
+        refStatusChip.textContent = "ref: select a room first";
+        refStatusChip.title = "Ref pair sets the selected room's size_cm";
+        return;
+      }
+      if (!refPair || !refPair.first) {
+        refStatusChip.textContent = "ref: pick two points";
+        refStatusChip.title = "click two points whose real distance you know, e.g. one wall";
+        return;
+      }
+      if (!refPair.second) {
+        refStatusChip.textContent = "ref: pick the second point";
+        refStatusChip.title = "";
+        return;
+      }
+      const drawn = Math.hypot(
+        refPair.second[0] - refPair.first[0],
+        refPair.second[1] - refPair.first[1]
+      );
+      refStatusChip.textContent = `ref: ${drawn.toFixed(0)} cm drawn`;
+      refStatusChip.title = "type the real distance in reference cm and press Set scale";
+    }
+
+    function pickRefPoint(point) {
+      // Two clicks, snapped like a lasso corner so a pair picked on a wall lands on the wall.
+      const picked = snapped(point, null, false);
+      if (!refPair || !refPair.first || refPair.second) {
+        refPair = { first: picked, second: null };
+      } else {
+        refPair = { first: refPair.first, second: picked };
+      }
+      error.textContent = "";
+      refreshRef();
+      render();
+    }
+
+    function applyRefScale() {
+      const room = selected && selected.kind === "room" ? selected.item : null;
+      if (!room || !refPair || !refPair.first || !refPair.second) return;
+      const result = roomSizeFromPair(
+        room.polygon || [],
+        refPair.first,
+        refPair.second,
+        Number(refCm.value)
+      );
+      if (!result.size) {
+        error.textContent = result.reason;
+        return;
+      }
+      pushHistory();
+      room.size_cm = result.size;
+      error.textContent = "";
+      refPair = null;
+      refCm.value = "";
+      markDirty(true);
+      refreshKeepOut();
+      refreshRef();
       render();
     }
 
@@ -1723,6 +1841,40 @@ export const map = {
       ctx.restore();
     }
 
+    function drawRefPair(ctx) {
+      // A reference pair is a proposal until Set scale: two amber points and the drawn distance
+      // between them, never a room edit while the user is still picking.
+      if (mode !== "ref" || !refPair || !refPair.first) return;
+      const [ax, ay] = screen(refPair.first[0], refPair.first[1]);
+      ctx.save();
+      ctx.fillStyle = "#f0c060";
+      ctx.strokeStyle = "#f0c060";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+      ctx.fill();
+      if (refPair.second) {
+        const [bx, by] = screen(refPair.second[0], refPair.second[1]);
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(bx, by, 4, 0, Math.PI * 2);
+        ctx.fill();
+        const drawn = Math.hypot(
+          refPair.second[0] - refPair.first[0],
+          refPair.second[1] - refPair.first[1]
+        );
+        ctx.font = "11px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(`${drawn.toFixed(0)} cm drawn`, (ax + bx) / 2, (ay + by) / 2 - 8);
+      }
+      ctx.restore();
+    }
+
     function drawScale(ctx) {
       // A bar that is a round number of metres at the current zoom, and never wider than a third.
       const metres = [0.5, 1, 2, 5, 10, 20, 50].find(
@@ -1842,6 +1994,7 @@ export const map = {
       drawPreview(ctx);
       drawDog(ctx);
       drawGhost(ctx);
+      drawRefPair(ctx);
       drawScale(ctx);
     }
 
@@ -1904,6 +2057,7 @@ export const map = {
         history = [];
         draft = null;
         lasso = null;
+        refPair = null;
         selected = null;
         refreshSurface();
         refreshKeepOut();
@@ -1966,6 +2120,8 @@ export const map = {
     root.querySelector("#mp-keepout").addEventListener("click", toggleKeepOut);
     root.querySelector("#mp-room-update").addEventListener("click", updateSelectedRoom);
     joinConfirmButton.addEventListener("click", confirmJoin);
+    refApplyButton.addEventListener("click", applyRefScale);
+    refCm.addEventListener("input", refreshRef);
     root.querySelector("#mp-pin-here").addEventListener("click", teachHere);
     confirmButton.addEventListener("click", confirmPose);
     cancelButton.addEventListener("click", () => {
@@ -2038,6 +2194,10 @@ export const map = {
       }
       if (mode === "join") {
         pickJoinOpening(point);
+        return;
+      }
+      if (mode === "ref") {
+        pickRefPoint(point);
         return;
       }
       if (mode === "room" || mode === "surface") {
