@@ -37,6 +37,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 26. [`soak_run`](#26-soak_run)
 27. [`validate_routines`](#27-validate_routines)
 28. [`soak_thermal`](#28-soak_thermal)
+29. [`soak_report`](#29-soak_report)
 
 ---
 
@@ -70,6 +71,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | Does the loop survive two thousand ticks of nothing going wrong? | `soak_run` |
 | Will these routine files load, or will the dog ignore them at boot? | `validate_routines` |
 | Is the Pi 4 cooling and supply holding under a continuous soak? | `soak_thermal` |
+| Did the 30-minute device soak finish cleanly, and what numbers does its report carry? | `soak_report <summary.md>` |
 
 ## 2. Motion risk
 
@@ -82,6 +84,7 @@ checkout use `PYTHONPATH=src python -m tools.<name>`.
 | `camera_check`, `list_audio_devices`, `imu_calibrate`, `audio_check`, `collect_support_bundle`, `replay_decisions`, `download_opencv_models`, `validate_rtabmap_adapter`, `validate_phrases`, `validate_calibration`, `validate_config`, `validate_routines`, `bench_tick`, `map_inspect`, `place_match` | no |
 | `soak_run` | no — a fake dog by construction: there is no `--hal` flag, and `api` is switched off before the registry starts, so it cannot bind a port or fight a service |
 | `soak_thermal` | no — it only reads `vcgencmd` temperature and throttle flags and writes a CSV |
+| `soak_report` | no — it reads a `summary.md` report file only, with no HAL, runtime or network |
 | `camera_record`, `slam_replay` | no — both switch every motion-capable module off. `camera_record` needs the camera, never the legs; `slam_replay --host` runs a clip through the loop, not through the servos |
 | `calibrate_servos` | **yes, with `--interactive`** — every keypress re-poses as it saves. Without that flag it only reads and saves: a legs write lands on the pose the dog already holds (#263) |
 | `servo_level` | **yes, only with `--apply`** — it nudges each of the eight leg joints twice per pass |
@@ -982,4 +985,29 @@ temperature limit, any under-voltage flag is set (bit 0 `0x1` or sticky bit 16 `
 throttling bits 1/2/17/18 hold for the configured consecutive samples, or a reading is missing.
 Exit `2` when the arguments are refused, the CSV cannot be written, or `vcgencmd` fails. It
 only reads the two vendor commands and writes the CSV; it never touches the servos or the API.
+
+## 29. `soak_report`
+
+Reads the `summary.md` an SE5 supervised 30-minute device soak wrote and answers two questions: did
+the run finish all four safety-stack phases in `PLAN.md` 6.1 order, and what numbers does the
+session log record? It reads only the report file - no HAL, no runtime, no network, no writes.
+
+```bash
+python -m tools.soak_report logs/se5-soak-20261224-0200/summary.md
+python -m tools.soak_report logs/se5-soak-20261224-0200/summary.md --json
+```
+
+| Flag | Meaning |
+|---|---|
+| `--json` | one JSON object (`ok`, `meta`, `phases`, `problems`) instead of the lines |
+
+It requires the phases `sensor_health`, `safety`, `balance` and `health` in that order, each with a
+non-zero sample count, tick Hz (avg/min-max), tick ms (avg/max), CPU max %, temperature max C and
+the veto count/reasons, and no finding on its row. A missing, repeated or out-of-order phase, an
+empty phase, a finding, a missing number or an unnamed commit is a named problem.
+
+Exit `0` the report is complete and clean and the per-phase lines are printed; `1` at least one
+named problem; `2` the path cannot be read or is not an SE5 report. It does not move the dog, run
+the soak, or judge whether the numbers are acceptable - that is the owner's run and the plan's
+reading.
 
