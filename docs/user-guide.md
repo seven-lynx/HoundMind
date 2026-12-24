@@ -149,7 +149,7 @@ sensors -> HAL -> modules -> intent board -> motion_gateway -> interlock -> serv
 
 ## 5. Command reference
 
-Every verb and flag, condensed from `docs/TOOLS.md` (26 tools) and `src/houndmind_ai/main.py`.
+Every verb and flag, condensed from `docs/TOOLS.md` (27 tools) and `src/houndmind_ai/main.py`.
 All tools run as `python -m tools.<name>` after `pip install -e .`; from a bare checkout use
 `PYTHONPATH=src python -m tools.<name>`.
 
@@ -242,6 +242,10 @@ No motion-capable tool moves the dog unless asked. `hardware_checkup` moves unle
   `--temp-limit-c C` (80.0); `--sustained-samples N` (5). Exit 0 clean, 1 thermal, voltage,
   throttle or missing reading, 2 refused arguments, unwritable CSV or `vcgencmd` failure. It only
   reads the vendor commands and writes the CSV; it never touches the servos or the API.
+- **soak_report** - check an SE5 device soak's `summary.md` and print its numbers. Flags: `--json`.
+  Exit 0 complete and clean, 1 a missing, repeated or out-of-order phase, an empty phase, a finding,
+  a missing number or an unnamed commit, 2 unreadable or not an SE5 report. Read-only; it reads the
+  report file only and never runs the soak or touches the dog.
 
 ## 6. Configuration and environment
 
@@ -329,7 +333,7 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 
 ## 11. For skill authors
 
-- **Verbs an agent calls**: the 26 device CLIs in section 5, all with a `main(argv) -> int` entry
+- **Verbs an agent calls**: the 27 device CLIs in section 5, all with a `main(argv) -> int` entry
   point so `python -m tools.<name>` and a test can both call it (`docs/TOOLS.md` "Adding a tool").
 - **What an agent must never do**: move the dog without the explicit motion flag; run
   `hardware_checkup` without `--skip-motion`; run `step_calibrate` without `--confirm-clearance`;
@@ -361,7 +365,7 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 | Schema is JSON Schema 2020-12 | `python -m tools.schema_export --indent 0` -> `{"$schema": "https://json-schema.org/draft/2020-12/schema", ...}` |
 | Venv Python 3.13.13 | `.venv-313\Scripts\python.exe --version` -> `Python 3.13.13` |
 | Installer flags | `docs/INSTALL.md:183-196` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
-| 26 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-28 |
+| 27 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-29 |
 | Token at ~/.houndmind/api_token, port 8420 | `README.md` "Control plane"; `config/settings.jsonc` `api` block |
 | Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1090`) |
 

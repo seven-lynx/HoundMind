@@ -10,6 +10,14 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The SE5 device soak report has a reader** - `python -m tools.soak_report <summary.md>` reads
+the report the supervised 30-minute soak writes and requires the four safety-stack phases in order
+(`sensor_health`, `safety`, `balance`, `health`), each with a non-zero sample count, tick Hz, tick
+ms, CPU max, temperature max, the veto count/reasons and no findings. It prints the numbers the
+session log records, or one JSON object with `--json`; a missing, repeated or out-of-order phase,
+an empty phase, a finding, a missing number or an unnamed commit exits 1 with the problem named,
+and an unreadable or non-report file exits 2. It reads only the report file and never runs the
+soak or touches the dog.
 - **The Map console shows a selected room's detail and the room run's scale progress (H8 slice)** -
   selecting a room in `View` fills the name and width/depth boxes and shows a `room:` chip with its
   scale (`<w> x <d> cm`, or `not measured`) and the floor surface at its centre; **Update room**
