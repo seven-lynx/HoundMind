@@ -7,10 +7,15 @@ and fails when the guide points at a stale line or the cited line changes.
 
 from __future__ import annotations
 
+import os
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "user-guide.md"
+TOOLS = ROOT / "src" / "tools"
 
 CITED_LINES = {
     ("README.md", 5): "Release: v2026.11.16",
@@ -85,3 +90,41 @@ def test_guide_drops_the_stale_citations() -> None:
     guide = GUIDE.read_text(encoding="utf-8")
     stale = [citation for citation in STALE_CITATIONS if citation in guide]
     assert stale == [], f"user guide still cites stale line(s): {stale}"
+
+
+def tool_names() -> list[str]:
+    return sorted(path.stem for path in TOOLS.glob("*.py") if path.stem != "__init__")
+
+
+def dry_run_module_count() -> int:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    proc = subprocess.run(
+        [sys.executable, "-m", "houndmind_ai", "--dry-run"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 0, output[-500:]
+    match = re.search(r"Dry run: (\d+) modules built", output)
+    assert match is not None, "dry run did not report a module count"
+    return int(match.group(1))
+
+
+def test_guide_states_the_current_module_and_tool_counts() -> None:
+    guide = GUIDE.read_text(encoding="utf-8")
+    modules = dry_run_module_count()
+    tools = tool_names()
+    assert f"{modules} modules built" in guide, f"guide does not state {modules} modules"
+    assert f"({len(tools)} tools)" in guide, f"guide does not state {len(tools)} tools"
+    assert f"the {len(tools)} device CLIs" in guide, f"guide does not state {len(tools)} device CLIs"
+    assert f"| {len(tools)} device CLIs |" in guide, f"proof appendix does not state {len(tools)} CLIs"
+
+
+def test_every_tool_is_named_in_the_guide() -> None:
+    guide = GUIDE.read_text(encoding="utf-8")
+    missing = [name for name in tool_names() if f"- **{name}**" not in guide]
+    assert missing == [], f"src/tools/ entries missing from docs/user-guide.md section 5.3: {missing}"
