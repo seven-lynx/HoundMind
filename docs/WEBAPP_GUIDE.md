@@ -453,6 +453,14 @@ two dimensions and press **Update room** to write them into the selected room: b
 neither, one Undo snapshot, and **Save to device** still owns the write to the dog. Clearing both
 dimension boxes returns the room to unmeasured, which is the absent `size_cm`, never a zero.
 
+**Reference pair (H8).** `Ref pair` measures a room drawn as an odd polygon from a distance a person
+knows: select the room in `View`, pick `Ref pair`, click two points whose real distance was
+measured, type that distance in `reference cm`, and press **Set scale**. The panel scales the
+room's drawn width x depth by the typed/drawn ratio and writes `room.size_cm`, one Undo step,
+unsaved until **Save to device**; an equal pair, an unreadable polygon or a non-positive distance
+is refused in the error line and changes nothing. The ratio is the user's claim, not a measurement
+the dog made.
+
 **Objects against a wall (H3).** `Object` stands a piece of furniture against a wall you have drawn. Pick
 a `kind` from the list beside the boxes, type its size in the two `object cm` boxes — the first `along`
 the wall, the second `out` from it — and click the wall where it should sit. The rectangle is centred on

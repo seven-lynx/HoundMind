@@ -424,3 +424,59 @@ def test_the_map_panel_proposes_and_confirms_a_join() -> None:
         "a confirmed join is unsaved work until Save to device"
     )
 
+
+def test_the_map_panel_derives_a_room_size_from_a_reference_pair() -> None:
+    """H8: a reference pair scales a room's drawn extent into size_cm, one Undo step.
+
+    H4 deferred the two-reference-point input to H8; there is no browser here, so the guard is
+    textual. It fails when the Ref pair mode, its two points and typed distance, the pure derivation
+    or the selected-room apply go, or when the apply skips the snapshot or the dirty flag.
+    """
+    panel = (WEB / "panels" / "map.js").read_text(encoding="utf-8")
+
+    assert '"ref"' in panel.split("const MODES = [", 1)[1].split("];", 1)[0], (
+        "Ref pair must be a mode the toolbar and pointer handler can select"
+    )
+    for control in (
+        'id="mp-mode-ref"',
+        'id="mp-ref-cm"',
+        'id="mp-ref-apply"',
+        'id="mp-ref-status"',
+    ):
+        assert control in panel, f"the Map panel lost {control} (H8 reference pair)"
+    for helper in (
+        "function roomSizeFromPair(",
+        "function refreshRef(",
+        "function pickRefPoint(",
+        "function applyRefScale(",
+        "function drawRefPair(",
+    ):
+        assert helper in panel, f"the Map panel lost {helper} (H8 reference pair)"
+
+    derive = panel[panel.index("function roomSizeFromPair(") : panel.index("// Editing (#309)")]
+    assert "Math.hypot(" in derive and "realCm" in derive, "the pair must use its drawn distance"
+    assert "width_cm" in derive and "depth_cm" in derive, "the pair must derive both dimensions"
+    assert "reason" in derive, "a refused pair must say why"
+
+    refresh = panel[panel.index("function refreshRef(") : panel.index("function pickRefPoint(")]
+    assert "selected" in refresh and "refCm.value" in refresh and "disabled" in refresh, (
+        "Set scale must need a selected room, two points and a typed distance"
+    )
+
+    pick = panel[panel.index("function pickRefPoint(") : panel.index("function applyRefScale(")]
+    assert "first" in pick and "second" in pick and "snapped(" in pick, (
+        "Ref pair must click two snapped points"
+    )
+
+    apply = panel[panel.index("function applyRefScale(") : panel.index("function refreshPoseButtons(")]
+    assert "roomSizeFromPair(" in apply and "room.size_cm = result.size" in apply, (
+        "the apply must write the derived size into the selected room"
+    )
+    assert "pushHistory()" in apply and "markDirty(true)" in apply, (
+        "a reference-pair edit is one Undo snapshot until Save to device"
+    )
+    assert "refPair = null" in apply, "applying the pair must clear the proposal"
+
+    branch = panel[panel.index('if (mode === "ref")') :]
+    assert "pickRefPoint(point)" in branch, "a click in Ref pair must pick a reference point"
+

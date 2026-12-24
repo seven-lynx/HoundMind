@@ -413,7 +413,9 @@ than zero, and `meta.scale_source` states whether the document as a whole has a 
 the rest, so a per-room question reads the room. Nothing on the device consumes a size yet,
 deliberately: a dimension the dog has not confirmed is a note on the drawing, not a scale the
 planner may use. The console labels the unmeasured case instead of refusing the save —
-`scale: not measured - run the room to measure it`.
+`scale: not measured - run the room to measure it`. A room drawn as an odd polygon can supply the
+same `size_cm` from two reference points and one typed distance: the typed/drawn ratio scales the
+polygon's drawn extent (H8).
 
 ### The stride, measured inside a room (H4)
 
