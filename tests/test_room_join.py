@@ -19,6 +19,7 @@ from houndmind_ai.mapping.home_map import (
     JOINT_DISAGREEMENT_TOLERANCE,
     RoomFrames,
     RoomTransform,
+    propose_joint,
     resolve_room_frames,
     validate_document,
 )
@@ -343,4 +344,76 @@ def test_map_inspect_reports_a_disagreement_and_still_draws_the_map(tmp_path, ca
     assert "frame:    room_hall = room_kitchen through joint_kitchen_hall" in out
     assert "note:" in out
     assert "disagree about the shared wall" in out and "180 cm" in out
+
+
+def test_propose_joint_seats_the_hall_across_the_kitchen_doorway() -> None:
+    joint, problems = propose_joint(_document(joints=[]), "door_kitchen", "door_hall")
+
+    assert problems == []
+    assert joint is not None
+    assert joint["id"] == "joint_room_kitchen_room_hall"
+    assert joint["a_room"] == "room_kitchen" and joint["b_room"] == "room_hall"
+    assert joint["a_opening"] == "door_kitchen" and joint["b_opening"] == "door_hall"
+    assert joint["transform"] == {"translate_cm": [100.0, 200.0], "rotation_deg": 180.0}
+
+
+def test_a_proposed_joint_validates_and_resolves_the_hall_under_the_kitchen() -> None:
+    document = _document(joints=[])
+    joint, problems = propose_joint(document, "door_kitchen", "door_hall")
+    assert joint is not None and problems == []
+    document["joints"] = [joint]
+
+    result = validate_document(document)
+    assert result.map is not None, result.problems
+    frames = _frames(document)
+    hall = frames.frame_for("room_hall")
+    assert hall is not None
+    assert hall.parent == "room_kitchen"
+    assert hall.transform.translate_cm == (100.0, 200.0)
+    assert hall.transform.rotation_deg == 180.0
+
+
+def test_propose_joint_maps_the_two_doorways_onto_each_other() -> None:
+    joint, problems = propose_joint(_document(joints=[]), "door_kitchen", "door_hall")
+    assert joint is not None and problems == []
+
+    frames = resolve_room_frames([joint])
+    transformed = sorted(
+        tuple(round(value, 6) for value in frames.frame_for("room_hall").transform.apply(point))
+        for point in ([100.0, 200.0], [160.0, 200.0])
+    )
+    assert transformed == [(-60.0, 0.0), (0.0, 0.0)]
+
+
+def test_propose_joint_refuses_a_doorway_no_drawing_answers() -> None:
+    joint, problems = propose_joint(_document(joints=[]), "door_kitchen", "door_none")
+
+    assert joint is None
+    assert any("door_none" in problem for problem in problems)
+
+
+def test_propose_joint_refuses_two_doorways_in_one_room() -> None:
+    document = _document(joints=[])
+    document["openings"].append(
+        {"id": "door_kitchen_2", "a": [-200, 100], "b": [-200, 160], "width_cm": 60, "kind": "door"}
+    )
+
+    joint, problems = propose_joint(document, "door_kitchen", "door_kitchen_2")
+
+    assert joint is None
+    assert any("same room" in problem for problem in problems)
+
+
+def test_propose_joint_refuses_the_same_doorway_twice() -> None:
+    joint, problems = propose_joint(_document(joints=[]), "door_kitchen", "door_kitchen")
+
+    assert joint is None
+    assert any("itself" in problem for problem in problems)
+
+
+def test_propose_joint_refuses_a_pair_already_joined() -> None:
+    joint, problems = propose_joint(_document(), "door_kitchen", "door_hall")
+
+    assert joint is None
+    assert any("already joined" in problem for problem in problems)
 
