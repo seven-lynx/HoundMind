@@ -446,6 +446,13 @@ under the cursor (it gets an amber outline), and the button then reads `keep-out
 toggles it. A keep-out room is drawn with a dashed red edge. `Delete` removes a room or a surface you
 click, before it looks for a wall — but after it looks for furniture, which stands inside the room.
 
+**Room detail (H8).** Selecting a room in `View` fills the `room name`, width and depth boxes from
+that room and shows a `room:` chip reading `scale: <w> x <d> cm` (or `scale: not measured`) and the
+surface at the room's centre (`surface: <step_scale>` or `surface: none`). Change the name or the
+two dimensions and press **Update room** to write them into the selected room: both dimensions or
+neither, one Undo snapshot, and **Save to device** still owns the write to the dog. Clearing both
+dimension boxes returns the room to unmeasured, which is the absent `size_cm`, never a zero.
+
 **Objects against a wall (H3).** `Object` stands a piece of furniture against a wall you have drawn. Pick
 a `kind` from the list beside the boxes, type its size in the two `object cm` boxes — the first `along`
 the wall, the second `out` from it — and click the wall where it should sit. The rectangle is centred on

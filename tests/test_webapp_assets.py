@@ -28,6 +28,7 @@ __all__ = [
     "test_the_pwa_ships_png_icons_and_a_multi_size_ico",
     "test_web_package_data_covers_every_asset_extension",
     "test_the_map_panel_can_delete_an_object_it_placed",
+    "test_the_map_panel_shows_and_edits_a_selected_rooms_detail",
     "test_the_map_panel_exports_json_and_png_and_imports_a_document",
     "test_the_stylesheet_honours_the_hidden_attribute",
     "test_the_worker_is_registered_only_in_a_secure_context",
@@ -306,6 +307,44 @@ def test_deleting_a_wall_takes_the_furniture_standing_on_it() -> None:
     assert "pushHistory()" in hit and hit.index("pushHistory()") < hit.index("} else {"), (
         "the wall and its furniture must land in the one snapshot Undo restores"
     )
+
+
+def test_the_map_panel_shows_and_edits_a_selected_rooms_detail() -> None:
+    """H8: a selected room has a detail surface, and editing it is one Undo step.
+
+    There is no browser here, so the guard is textual. It fails when the room detail controls or
+    helpers disappear, when the detail stops reading `size_cm` and `surfaceUnder`, when selecting
+    a room no longer fills the name and dimension boxes, or when Update room changes the room
+    without a snapshot.
+    """
+    panel = (WEB / "panels" / "map.js").read_text(encoding="utf-8")
+
+    for control in ('id="mp-room-update"', 'id="mp-room-detail"'):
+        assert control in panel, f"the Map panel lost {control} (H8)"
+    assert "function roomDetailText(" in panel, "the room detail text helper is gone"
+    assert "function refreshRoomDetail(" in panel, "the room detail refresh helper is gone"
+    assert "function updateSelectedRoom(" in panel, "the Update room action is gone"
+
+    detail = panel[panel.index("function roomDetailText(") : panel.index("function refreshRoomDetail(")]
+    assert "room.size_cm" in detail, "room detail must read the room's own size, not meta.scale_source"
+    assert "surfaceUnder(" in detail, "room detail must name the floor surface at the room's centre"
+    assert "not measured" in detail and "surface:" in detail
+
+    refresh = panel[
+        panel.index("function refreshRoomDetail(") : panel.index("function updateSelectedRoom(")
+    ]
+    assert "roomName.value" in refresh and "roomWidth.value" in refresh and "roomDepth.value" in refresh, (
+        "selecting a room must fill its name and dimension boxes"
+    )
+
+    update = panel[
+        panel.index("function updateSelectedRoom(") : panel.index("function refreshPoseButtons(")
+    ]
+    assert "pushHistory()" in update, "room detail edits must be one Undo snapshot"
+    assert "delete room.size_cm" in update and "room.size_cm = {" in update, (
+        "both or neither: half a rectangle is not a measurement"
+    )
+    assert "markDirty(true)" in update, "a room detail edit is unsaved work until Save to device"
 
 
 def test_the_map_panel_exports_json_and_png_and_imports_a_document() -> None:
