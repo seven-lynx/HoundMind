@@ -367,7 +367,7 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 | Installer flags | `docs/INSTALL.md:183-196` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
 | 27 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-29 |
 | Token at ~/.houndmind/api_token, port 8420 | `README.md` "Control plane"; `config/settings.jsonc` `api` block |
-| Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1092`) |
+| Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1094`) |
 
 ### Unverified
 

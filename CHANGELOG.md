@@ -10,6 +10,12 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The Map console's Ref pair mode derives a room's `size_cm` from two reference points (H8)** -
+  select a room, click two points whose real distance is known and type it in `reference cm`:
+  `roomSizeFromPair` scales the drawn width x depth by the typed/drawn ratio and **Set scale**
+  writes `room.size_cm` in one Undo step, unsaved until **Save to device**. An equal pair, an
+  unreadable polygon or a non-positive distance is refused by name in the error line. Nothing on
+  the device consumes a size yet.
 - **The Map console's Join mode proposes and saves a joint between two drawn doorways (H8)** -
   `POST /map/join/propose` (`state:read`) returns a `joints` entry from two drawn openings:
   `mapping/home_map.py::propose_joint` finds the room each doorway belongs to and seats `b_room`
