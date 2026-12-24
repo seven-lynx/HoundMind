@@ -446,6 +446,13 @@ under the cursor (it gets an amber outline), and the button then reads `keep-out
 toggles it. A keep-out room is drawn with a dashed red edge. `Delete` removes a room or a surface you
 click, before it looks for a wall — but after it looks for furniture, which stands inside the room.
 
+**Room detail (H8).** Selecting a room in `View` fills the `room name`, width and depth boxes from
+that room and shows a `room:` chip reading `scale: <w> x <d> cm` (or `scale: not measured`) and the
+surface at the room's centre (`surface: <step_scale>` or `surface: none`). Change the name or the
+two dimensions and press **Update room** to write them into the selected room: both dimensions or
+neither, one Undo snapshot, and **Save to device** still owns the write to the dog. Clearing both
+dimension boxes returns the room to unmeasured, which is the absent `size_cm`, never a zero.
+
 **Objects against a wall (H3).** `Object` stands a piece of furniture against a wall you have drawn. Pick
 a `kind` from the list beside the boxes, type its size in the two `object cm` boxes — the first `along`
 the wall, the second `out` from it — and click the wall where it should sit. The rectangle is centred on
@@ -492,8 +499,9 @@ still allowed to plan its way out — the room keeps the dog out, it does not tr
 **Run room (H6).** Select a room in `View` (the amber outline) and press **Run room**: the panel posts
 `{room_id, mode: "confirm"}` to `POST /map/room/run`, and the button reads **Stop room run** while the
 run is in flight (`/state.room_run` state `collecting` or `paused_outside_region`). The header chip
-reads `room run: <state> (<refusal>)` with the detail in its tooltip, and the run stops on its own when
-the stride is measured or a criterion refuses. The device needs a confirmed pose first (`Pose` mode,
+reads `room run: <state> <have>/<needed> ranges (<refusal>)` while it reports `scale_progress`, with
+the run reason and the scale reason in its tooltip, and the run stops on its own when the stride is
+measured or a criterion refuses. The device needs a confirmed pose first (`Pose` mode,
 **Confirm position**): a dead-reckoned pose answers `409 no_confirmed_pose` and the panel prints it
 instead of starting a walk the run cannot measure.
 

@@ -207,6 +207,8 @@ export const map = {
             <input id="mp-room-depth" type="number" min="0" step="5" placeholder="depth"
               style="width:4.5rem;margin-left:.25rem">
           </label>
+          <button id="mp-room-update" class="tiny" disabled>Update room</button>
+          <span class="chip" id="mp-room-detail">room: -</span>
           <select id="mp-object-kind" class="tiny">
             ${OBJECT_KINDS.map((kind) => `<option value="${kind}">${kind}</option>`).join("")}
           </select>
@@ -336,6 +338,11 @@ export const map = {
       draft = null;
       lasso = null;
       cursorPoint = null;
+      if (next === "room") {
+        roomName.value = "";
+        roomWidth.value = "";
+        roomDepth.value = "";
+      }
       // Leaving Pose drops an unconfirmed ghost: it is a proposal, and a proposal that survived a
       // mode change would be confirmed later by a click the user meant for something else.
       if (next !== "pose") ghost = null;
@@ -360,6 +367,8 @@ export const map = {
     const surfacePick = root.querySelector("#mp-surface");
     const surfaceCm = root.querySelector("#mp-surface-cm");
     const keepOutButton = root.querySelector("#mp-keepout");
+    const roomUpdateButton = root.querySelector("#mp-room-update");
+    const roomDetailChip = root.querySelector("#mp-room-detail");
 
     function refreshSurface() {
       const value = measured[surfacePick.value];
@@ -370,6 +379,69 @@ export const map = {
       const room = selected && selected.kind === "room" ? selected.item : null;
       keepOutButton.disabled = !room;
       keepOutButton.textContent = `keep-out: ${room ? (room.keep_out ? "on" : "off") : "-"}`;
+      refreshRoomDetail();
+    }
+
+    function roomDetailText(room) {
+      const size = room && room.size_cm;
+      const measured =
+        Boolean(size) && Number(size.width_cm) > 0 && Number(size.depth_cm) > 0;
+      const scale = measured
+        ? `scale: ${Number(size.width_cm)} x ${Number(size.depth_cm)} cm`
+        : "scale: not measured";
+      const polygon = (room && room.polygon) || [];
+      const centre = polygon.length >= 3 ? polygonCentre(polygon) : null;
+      const surface = centre ? surfaceUnder(centre) : null;
+      const surfaceName = surface ? surface.step_scale || surface.name || "unknown" : "none";
+      return `room: ${scale}; surface: ${surfaceName}`;
+    }
+
+    function refreshRoomDetail() {
+      const room = selected && selected.kind === "room" ? selected.item : null;
+      roomUpdateButton.disabled = !room;
+      roomDetailChip.textContent = room ? roomDetailText(room) : "room: -";
+      roomDetailChip.title = room ? "selected room; edit the boxes and press Update room" : "";
+      if (!room) {
+        roomName.value = "";
+        roomWidth.value = "";
+        roomDepth.value = "";
+        return;
+      }
+      roomName.value = room.name || "";
+      const size = room.size_cm;
+      const measured =
+        Boolean(size) && Number(size.width_cm) > 0 && Number(size.depth_cm) > 0;
+      roomWidth.value = measured ? String(size.width_cm) : "";
+      roomDepth.value = measured ? String(size.depth_cm) : "";
+    }
+
+    function updateSelectedRoom() {
+      const room = selected && selected.kind === "room" ? selected.item : null;
+      if (!room) {
+        error.textContent = "select a room in View first";
+        return;
+      }
+      const widthText = roomWidth.value.trim();
+      const depthText = roomDepth.value.trim();
+      if ((widthText === "") !== (depthText === "")) {
+        error.textContent = "both width and depth are required, or leave both empty for unmeasured";
+        return;
+      }
+      const width = Number(widthText);
+      const depth = Number(depthText);
+      if (widthText !== "" && (!(width > 0) || !(depth > 0))) {
+        error.textContent = "a room size needs two positive numbers";
+        return;
+      }
+      const name = roomName.value.trim() || room.name || "Room";
+      pushHistory();
+      room.name = name;
+      if (widthText === "") delete room.size_cm;
+      else room.size_cm = { width_cm: width, depth_cm: depth };
+      error.textContent = "";
+      markDirty(true);
+      refreshKeepOut();
+      render();
     }
 
     function refreshPoseButtons() {
@@ -1752,6 +1824,7 @@ export const map = {
       if (file) importDocument(file);
     });
     root.querySelector("#mp-keepout").addEventListener("click", toggleKeepOut);
+    root.querySelector("#mp-room-update").addEventListener("click", updateSelectedRoom);
     root.querySelector("#mp-pin-here").addEventListener("click", teachHere);
     confirmButton.addEventListener("click", confirmPose);
     cancelButton.addEventListener("click", () => {
@@ -1914,9 +1987,20 @@ export const map = {
         const roomRun = store && store.room_run;
         if (roomRun && roomRun.state) {
           root.dataset.roomRunState = String(roomRun.state);
+          const progress = roomRun.scale_progress;
+          const criteria = progress && progress.criteria ? progress.criteria : null;
+          const ranges = criteria && criteria.min_ranges ? criteria.min_ranges : null;
+          const rangesText =
+            ranges && Number.isFinite(Number(ranges.have)) && Number.isFinite(Number(ranges.needed))
+              ? ` ${ranges.have}/${ranges.needed} ranges`
+              : "";
           const refusal = roomRun.refusal ? ` (${roomRun.refusal})` : "";
-          roomRunChip.textContent = `room run: ${roomRun.state}${refusal}`;
-          roomRunChip.title = String(roomRun.reason || "");
+          roomRunChip.textContent = `room run: ${roomRun.state}${rangesText}${refusal}`;
+          const details = [
+            roomRun.reason,
+            progress && progress.reason ? `scale: ${progress.reason}` : "",
+          ].filter(Boolean);
+          roomRunChip.title = details.join("; ");
           const running = roomRun.state === "collecting" || roomRun.state === "paused_outside_region";
           roomRunButton.textContent = running ? "Stop room run" : "Run room";
         } else {
