@@ -53,6 +53,10 @@ class Source(IntEnum):
     # renumbering a member, and a place intent is *not* written into the navigation slot: two
     # producers sharing one slot would take turns publishing and the dog would stutter between them.
     PLACE = 17
+    # One room run (H6): a patrol inside a drawn room that measures the stride. It is the same kind
+    # of autonomy request as a place goal and sits above it (a run is the newer, fuller request) and
+    # below `ROUTE` (19), because a routed walk still outranks a measurement patrol.
+    ROOM_RUN = 18
     # A planned route is the same kind of request as a place, one step more specific: it says *how*
     # to get there. 19 keeps it above a place goal (a route is the newer, fuller answer) and below
     # `NAVIGATION`, because a plan must never outvote an obstacle. It is a separate member rather
@@ -71,7 +75,14 @@ class Source(IntEnum):
 # is admitted; it says nothing about one that is already published, which is how a stale slot survived
 # a manual switch until it expired.
 AUTONOMY_SOURCES: frozenset[Source] = frozenset(
-    {Source.BEHAVIOUR, Source.ROUTINE, Source.PLACE, Source.ROUTE, Source.NAVIGATION}
+    {
+        Source.BEHAVIOUR,
+        Source.ROUTINE,
+        Source.PLACE,
+        Source.ROOM_RUN,
+        Source.ROUTE,
+        Source.NAVIGATION,
+    }
 )
 
 # Everything that changes where the dog is. `MOTION_ACTIONS` feeds the locomotion floor

@@ -127,6 +127,7 @@ FROZEN_ROUTES: tuple[tuple[str, str, str | None], ...] = (
     ("PUT", "/api/v1/map", "config"),
     ("PUT", "/api/v1/map/pose", "move"),
     ("POST", "/api/v1/map/go", "move"),
+    ("POST", "/api/v1/map/room/run", "move"),
     ("POST", "/api/v1/map/preview", "state:read"),
     ("GET", "/api/v1/modules", "state:read"),
     ("GET", "/api/v1/repertoire", "state:read"),

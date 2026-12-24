@@ -32,6 +32,7 @@ the per-module `module_statuses` / `module_tick_duration:<name>` / `module_heart
 | `odometry` | NAV | on | `navigation/odometry.py` | `settings`, `sensor_reading`, `current_heading`, `motion_command`, `odometry_reset`, `pose_reset` | `odometry`, `pose_reset` |
 | `localization` | NAV | on | `navigation/localization.py` | `settings`, `odometry`, `slam_pose`, `slam_status`, `place_fix`, `module_heartbeat:slam_pi4` | `localization`, `localization_event`, `pose_trail` |
 | `room_context` | MAP | on | `navigation/room_context.py` | `home_map`, `localization` | `current_room` |
+| `room_run` | MAP | on | `mapping/room_run.py` | `settings`, `home_map`, `localization`, `odometry`, `scan_latest`, `intent_board`, `room_run_request`, `frame_ts` | `room_run`, `room_run_record`, `room_run_request`, `pose_reset` |
 | `calibration` | CAL | off | `calibration/workflow.py` | `settings`, `hal`, `calibration_request`, `sensors`, `scan_latest`, `pose_hint`, `localization_confidence` | `calibration_result`, `localization_confidence` |
 | `mapping` | MAP | on | `mapping/mapper.py` | `settings`, `scan_latest`, `sensors`, `home_map`, `mapping_state` | `home_map`, `home_map_status`, `mapping_state`, `mapping_openings` |
 | `navigation` | NAV | on | `navigation/obstacle_avoidance.py` | `settings`, `sensor_reading`, `scan_reading`, `scan_latest`, `scan_service`, `scan_duration_s`, `scan_stale_after_s`, `perception`, `mapping_state`, `mapping_openings`, `slam_nav_hint`, `intent_board` | `navigation_decision`, `navigation_followup`, `navigation_turn`, `mapping_hint`, `energy_speed_hint`, `led_request:navigation`, `stuck_recovery`, `gentle_recovery_active`, `gentle_recovery_until` |
@@ -71,7 +72,7 @@ the per-module `module_statuses` / `module_tick_duration:<name>` / `module_heart
 - **Validity rides beside the value.** `sensor_reading` and `scan_latest` carry the flags
   (`distance_valid`, `valid` per bearing), and the interlock branches on the flag before the number.
   A consumer that reads only the value is a defect.
-- **Off is not absent.** 16 of the 38 ship `off`; they are registered, reported by
+- **Off is not absent.** 16 of the 39 ship `off`; they are registered, reported by
   `GET /api/v1/modules` with a reason, and turn on through `modules.<name>.enabled`. Two of them
   (`health`, `sensor_health`) exist for the safety flip that is still owed (#26), which is the
   owner's call and not an agent's.

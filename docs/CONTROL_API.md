@@ -160,6 +160,7 @@ what stops the guard from looking redundant (`#39`).
 | `PUT` | `/api/v1/map` | `config` | replace the home-map document: body `{"document": {...}}`, judged by the same validator that loads the file; `meta.rev` must match or the answer is `409` with the current one (M1) |
 | `PUT` | `/api/v1/map/pose` | `move` | the dog's position on the map as a human just corrected it: body `{"x_cm", "y_cm", "heading_deg"?}` in the **document** frame; re-anchors odometry and writes `dog` into the file, bumping `meta.rev` (M5) |
 | `POST` | `/api/v1/map/go` | `move` | send the dog to a point: body `{"x_cm", "y_cm"}` in the document frame, handed to `route_follower` as `route_request`; `409 no_pose` with no pose to plan from, `409 conflict` while a route walks (M5). The follower refuses a keep-out room in `route` — `goal_in_keep_out` / `route_in_keep_out` — so a client that skips the preview still cannot walk through one (M6) |
+| `POST` | `/api/v1/map/room/run` | `move` | start one room run: body `{"room_id", "mode": "confirm"|"discover"}` (mode defaults to `confirm`), or `{"stop": true}` to end it. `409 no_pose` with no pose, `409 no_confirmed_pose` until `PUT /map/pose` has confirmed the origin, `409 conflict` while a run is in flight, `409 no_region` for a room with no drawn polygon; `202 {"accepted": true}` leaves `room_run_request` for `RoomRunModule` (H6) |
 | `POST` | `/api/v1/map/preview` | `state:read` | what a walk to a point would look like: body `{"x_cm", "y_cm"}` in the document frame; waypoints, `distance_cm`, or a named refusal — `goal_in_keep_out` / `route_in_keep_out` name the room (M6) |
 | `GET` | `/api/v1/modules` | `state:read` | every module: `ok`/`degraded`/`disabled`/`failed` + reason |
 | `GET` | `/api/v1/repertoire` | `state:read` | every action this dog can run, with its class and params ([§3](#3-commands)) |
@@ -371,6 +372,18 @@ Two refusals are this route's own, and they are what a `keep_out` room finally m
 Both name the room in `keep_out: {id, name, label}`. The one case that is **not** refused is a dog already
 standing inside a keep-out room: a room is marked to keep the dog out, not to imprison it, so the walk out
 is allowed and `note` says why.
+
+`POST /map/room/run` starts the run that measures the stride inside a drawn room (H6). It needs a
+**confirmed** pose (`localization.tier == "user"`, which is what `PUT /map/pose` produces): a
+confirmed origin is where the run re-anchors odometry before walking, so a dead-reckoned guess is
+refused as `no_confirmed_pose` rather than measured against. The run publishes `room_run` on
+`/state` while it walks (`state`: `collecting`, `paused_outside_region`, `measured` or `refused`, with
+`scale_progress`, the named `refusal`/`reason`, `samples_outside_region` and `object_candidates`), and
+on finish leaves one `room_run` record in the event log. Every forward step is judged by
+`mapping/rooms.py::step_inside_region` first (`step_leaves_region`, or `region_edge` when no heading
+has a legal forward); a refused step is never published. A pose outside the room publishes `stop` at
+`Source.SYSTEM` and pauses the run until it is put back inside. Nothing writes
+`config/settings.jsonc`: a measured value is reported, never applied.
 
 `GET /map` also carries the walk and the map's own account of itself (M6):
 
@@ -669,6 +682,7 @@ is worse than one that never starts. `POST /api/v1/stop` ends the run as well as
   "perf": { "tick_hz_target": 5, "tick_hz_actual": 4.98, "tick_ms": 41.2, "tick_overrun_ms": 0.0, "loop_delay_ms": 200.0 },
   "session": { "started_at": 4212.0, "trace_id": "trace123", "previous_ending": "reboot", "previous_started_at": 4000.1, "previous_pid": 1187, "boot_changed": true, "throttled": "0x50000" },
   "route": null,
+  "room_run": null,
   "explore": { "travelled_cm": 118.4, "elapsed_s": 12.5, "max_distance_cm": 300.0, "max_time_s": 0.0, "latched": false, "bound": null },
   "home_return": null
 }
@@ -764,6 +778,14 @@ planner's own names), `bad_request`, `no_board`, or `timeout` — and carries th
 in `detail`. `place` is the last place the camera confirmed at an arrival, or `null`: the follower
 never moves the dog on the strength of a view.
 
+`room_run` is the live or last room run (`mapping/room_run.py`, H6), or `null` before one: `{state,
+verdict, room, room_id, mode, refusal, reason, verdict_reason, scale_cm, surface, step_cm_source,
+scale_progress, samples_outside_region, object_candidates, stopped_by, elapsed_s}`. `state` is
+`collecting` while it walks, `paused_outside_region` when the pose left the room, `measured` or
+`refused` at the end; `step_cm_source` reads `measured:<surface>` only from a measured verdict and
+`assumed` otherwise. A refused run names its reason (`no_region`, `region_edge`, `no_pose`,
+`no_confirmed_pose`, `scale_refused`) and, for a scale refusal, the criterion it missed in `reason`.
+
 `room` is the room the pose falls in (`navigation/room_context.py`), or `null` before that module's
 first tick: `{id, name, valid, source, reason}`. `id` and `name` are `null` whenever `valid` is
 `false` — there is no room to name. `source` says how the claim was earned, and it is required,
@@ -778,7 +800,7 @@ same as being outside one) and `outside_every_room` (a good pose that no drawn r
 may overlap: the first one in document order wins, so the map is not a partition.
 
 `actuators.source` names the producer that won the tick (`system`, `watchdog`, `client`,
-`navigation`, `route`, `place`, `routine`, `behaviour`). `actuators.displaced` counts the intents a
+`navigation`, `route`, `room_run`, `place`, `routine`, `behaviour`). `actuators.displaced` counts the intents a
 higher-priority one overrode this tick — a client that pressed forward and sees `source: "watchdog"`
 can tell "someone else is driving" from "the dog ignored me". `actuators.veto` carries the reason the
 last command was refused, and `actuators.tilt_latched` reports the latch state the client must

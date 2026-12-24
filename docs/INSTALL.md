@@ -323,13 +323,13 @@ values, and #259 tracks what replaces the example on the device.
 
 ## What ships enabled
 
-The shipped `config/settings.jsonc` starts **22 of the 38 modules**. This is what a fresh install does
+The shipped `config/settings.jsonc` starts **23 of the 39 modules**. This is what a fresh install does
 before you change anything; `GET /api/v1/modules` is the live answer, and `docs/FEATURES_GUIDE.md`
 says how to turn each one off.
 
 | State | Modules |
 |---|---|
-| **On** | `hal`, `hal_sensors`, `hal_motors`, `motion_gateway`, `api`, `perception`, `scanning`, `orientation`, `odometry`, `localization`, `room_context`, `mapping`, `navigation`, `behavior`, `habituation`, `attention`, `routine_runner`, `place_navigator`, `event_log`, `decision_log`, `led_manager`, `watchdog` |
+| **On** | `hal`, `hal_sensors`, `hal_motors`, `motion_gateway`, `api`, `perception`, `scanning`, `orientation`, `odometry`, `localization`, `room_context`, `mapping`, `navigation`, `behavior`, `habituation`, `attention`, `routine_runner`, `place_navigator`, `room_run`, `event_log`, `decision_log`, `led_manager`, `watchdog` |
 | **Off** | `safety`, `health`, `sensor_health`, `balance`, `calibration`, `vision`, `vision_pi4`, `voice`, `face_recognition`, `semantic_labeler`, `slam_pi4`, `energy_emotion`, `place_recognition`, `home_return`, `route_follower`, `assistant` |
 
 Three things worth knowing about that list:

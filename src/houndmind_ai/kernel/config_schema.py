@@ -249,6 +249,7 @@ KNOWN_MODULES: frozenset[str] = frozenset(
         "place_navigator",
         "place_recognition",
         "room_context",
+        "room_run",
         "route_follower",
         "routine_runner",
         "safety",

@@ -455,6 +455,20 @@ more than 10 %, and never moves the constant by more than 20 % in one apply — 
 `config/settings.jsonc`: the clamped number is printed for a human to paste. The run on the dog, the
 `scale_progress` on the wire and the console that draws it are the next segments.
 
+### The room run, offline half (H6)
+
+`mapping/room_run.py` is the join between that meter and the keep-in gate. `RoomRun` is the pure
+controller: it refuses a run with no drawn region (`no_region`), asks `step_inside_region` for the
+forward/left/right stride (`step_leaves_region`, and `region_edge` when no heading has a legal
+forward), tags every sweep sample `in_region` while counting `samples_outside_region` **without**
+feeding those samples to the meter, and reports `step_cm_source: measured:<surface>` only from a
+measured verdict (otherwise `assumed` and the named refusal). `RoomRunModule` is the runtime join: it
+accepts `room_run_request` from `POST /map/room/run`, needs a confirmed (`user`) pose, re-anchors
+odometry at it (`pose_reset`), publishes forward/turn as `Source.ROOM_RUN` (18), holds an outside
+pose with `stop` at `Source.SYSTEM` marked `paused_outside_region` until it is back inside, and
+writes `room_run` on `/state` plus one `room_run` record in the event log on finish. It never writes
+`config/settings.jsonc`. The owner's run on the dog is still H6's remaining half.
+
 ### Export, import, and a plan on the fridge
 
 The Map panel takes the map out of the console and puts it back (M8). **Export JSON** saves the
