@@ -28,36 +28,37 @@ HoundMind is a unified AI control framework for the SunFounder PiDog robot dog. 
 reads the sensors, fuses them, decides one motion command per tick, and exposes a token-gated
 control plane (REST plus WebSocket plus a web app) on a single port, 8420. It replaces the vendor's
 demo scripts with one supervised runtime for movement, sensors, navigation, mapping, safety, and
-logging (`README.md:3`, `README.md:5-7`).
+logging (`README.md:7`, `README.md:5-7`).
 
 - **Who it is for**: an owner operating a real PiDog on a Raspberry Pi 4 or 5, and a developer
   writing modules against the runtime context contract.
 - **What it is not**: a simulator. Simulation/shim mode was removed; every feature requires real
-  PiDog hardware (`README.md:3`, `README.md` "Notes"). It is not a general robotics framework and
+  PiDog hardware (`README.md:7`, `README.md` "Notes"). It is not a general robotics framework and
   not a cloud service. The language-model assistant is optional and off by default.
 - **License**: GNU GPL v3 (`LICENSE:1-2`).
 - **Repository URL**: `https://github.com/seven-lynx/HoundMind` (`git remote -v`).
-- **Current version**: `2026.11.16` (`pyproject.toml:7`, `README.md:3`). The checked-out tree is 89
-  commits past that tag (`git describe --tags` -> `v2026.11.16-89-g186f483`).
+- **Current version**: `2026.11.16` (`pyproject.toml:7`, `README.md:5`). The checked-out tree is
+  ahead of that tag (`git describe --tags` gives the current count; at research time it was 89
+  commits, `v2026.11.16-89-g186f483`).
 
 ## 2. Install and requirements
 
 - **OS and board**: Raspberry Pi 4 or 5, preferred Raspberry Pi OS Bookworm (64-bit). Pi 3 and
   older are refused at install and at load (`README.md` "Current scope", `docs/QUICKSTART.md:23-24`).
-- **Runtime**: Python 3.11 to 3.13; 3.10 is end-of-life and refused (`pyproject.toml:13`).
-- **Runtime dependencies**: `json5`, `aiohttp>=3.9,<4` (`pyproject.toml:20`). Verified importable in
+- **Runtime**: Python 3.11 to 3.13; 3.10 is end-of-life and refused (`pyproject.toml:15`).
+- **Runtime dependencies**: `json5`, `aiohttp>=3.9,<4` (`pyproject.toml:22`). Verified importable in
   the repo venv: `json5 0.17.3`, `aiohttp 3.14.5`.
 - **Optional presets**: `lite` (empty), `full` (numpy, scipy, opencv-contrib-python,
   face_recognition, SpeechRecognition, pyaudio, sounddevice, pyttsx3, vosk); `dev` adds
-  ruff/pytest/mypy (`pyproject.toml:23-34`). `rtabmap-py` is deliberately absent from `full`
+  ruff/pytest/mypy (`pyproject.toml:24-37`). `rtabmap-py` is deliberately absent from `full`
   (not on PyPI, #181).
 - **Install (recommended, on the Pi)**: `bash scripts/install_houndmind.sh`. It reads the board from
   the device tree, refuses a Pi 3, installs vendor libraries (robot-hat, vilib, pidog) and HoundMind
   into one venv (`README.md` "Installer Quickstart").
-  - Installer flags (`docs/INSTALL.md:162-198`): `--preset auto|lite|full` (default `auto`; Pi 4
+  - Installer flags (`docs/INSTALL.md:183-196`): `--preset auto|lite|full` (default `auto`; Pi 4
     -> full, Pi 5 -> lite), `--run-i2samp` (run PiDog audio setup), `--auto-system-deps` (apt
     install build deps), `--build-rtabmap` (clone/build RTAB-Map, slow).
-  - Env: `RUN_I2SAMP=1` enables audio setup non-interactively (`docs/INSTALL.md:188`).
+  - Env: `RUN_I2SAMP=1` enables audio setup non-interactively (`docs/INSTALL.md:200`).
 - **Developer install**: `pip install -e .[lite]` or `.[full]`; or run from a checkout with
   `PYTHONPATH=src` (`README.md` "Developer installation").
 - **Check the install works**:
@@ -155,15 +156,15 @@ All tools run as `python -m tools.<name>` after `pip install -e .`; from a bare 
 ### 5.1 Runtime
 
 `python -m houndmind_ai [--config PATH] [--dry-run]` (console script `houndmind` ->
-`houndmind_ai.main:main`, `pyproject.toml:38`).
+`houndmind_ai.main:main`, `pyproject.toml:40`).
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--config PATH` | none | settings file other than `config/settings.jsonc` |
-| `--dry-run` | off | load/validate config, list modules, exit without ticking (`main.py:216,222`) |
+| `--dry-run` | off | load/validate config, list modules, exit without ticking (`main.py:232,238`) |
 
-Exit codes: 0 normal; 2 config load error (`main.py:234`); 3 servo bus already held by another
-process (`main.py:263`).
+Exit codes: 0 normal; 2 config load error (`main.py:250`); 3 servo bus already held by another
+process (`main.py:279`).
 
 ### 5.2 Motion-risk rule
 
@@ -296,14 +297,14 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 | Camera not opening | camera not enabled or wrong device | enable Camera in `raspi-config`; try another device index |
 | Port in use | 8420 is the only listener | change `settings.api.port` or set `modules.api.enabled = false` |
 | face_recognition/dlib/pyaudio/vosk build errors | newer OS toolchain | use Bookworm or `--preset lite` |
-| Bad config stops the process (exit 2) | config refused before touching hardware (`main.py:234`) | run `validate_config` to see every problem without booting |
+| Bad config stops the process (exit 2) | config refused before touching hardware (`main.py:250`) | run `validate_config` to see every problem without booting |
 | First distance reading is `None` on a healthy dog | vendor caches the ultrasonic sample (#108) | re-run `hardware_checkup --skip-motion` |
 
 **Evidence**: logs under `logs/`; the support bundle; the decision ring at `/api/v1/decisions`.
 
 ## 10. Limits, guarantees and caveats
 
-- **Hardware only**: no simulation mode; Pi 3 and older refused (`README.md:3`,
+- **Hardware only**: no simulation mode; Pi 3 and older refused (`README.md:7`,
   `docs/QUICKSTART.md`).
 - **Plaintext HTTP**: the token crosses the LAN in the clear; enable `"tls_enabled": true` for a
   self-signed cert, and keep 8420 off the internet either way (`README.md` "Control plane").
@@ -338,25 +339,25 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 
 | Assertion | Evidence |
 |---|---|
-| Version is 2026.11.16 | `pyproject.toml:7`; `README.md:3` "Release: v2026.11.16" |
-| Python 3.11-3.13 | `pyproject.toml:13` `requires-python = ">=3.11,<3.14"` |
-| Runtime deps json5 + aiohttp | `pyproject.toml:20`; `python -c "import json5, aiohttp"` -> `json5 0.17.3`, `aiohttp 3.14.5` |
+| Version is 2026.11.16 | `pyproject.toml:7`; `README.md:5` "Release: v2026.11.16" |
+| Python 3.11-3.13 | `pyproject.toml:15` `requires-python = ">=3.11,<3.14"` |
+| Runtime deps json5 + aiohttp | `pyproject.toml:22`; `python -c "import json5, aiohttp"` -> `json5 0.17.3`, `aiohttp 3.14.5` |
 | License GPL-3.0 | `LICENSE:1-2` "GNU GENERAL PUBLIC LICENSE ... Version 3" |
 | Repo URL | `git remote -v` -> `origin https://github.com/seven-lynx/HoundMind.git` |
-| Tree is 89 commits past tag | `git describe --tags` -> `v2026.11.16-89-g186f483` |
-| Entry point | `pyproject.toml:38` `houndmind = "houndmind_ai.main:main"`; `__main__.py` calls `main()` |
-| Runtime flags `--config`, `--dry-run` | `src/houndmind_ai/main.py:216,222` |
-| Runtime exit 2 on bad config | `src/houndmind_ai/main.py:234` `raise SystemExit(2)` |
-| Runtime exit 3 on bus busy | `src/houndmind_ai/main.py:263` `raise SystemExit(3)` |
+| Tree is ahead of tag | `git describe --tags` (at research time -> `v2026.11.16-89-g186f483`) |
+| Entry point | `pyproject.toml:40` `houndmind = "houndmind_ai.main:main"`; `__main__.py` calls `main()` |
+| Runtime flags `--config`, `--dry-run` | `src/houndmind_ai/main.py:232,238` |
+| Runtime exit 2 on bad config | `src/houndmind_ai/main.py:250` `raise SystemExit(2)` |
+| Runtime exit 3 on bus busy | `src/houndmind_ai/main.py:279` `raise SystemExit(3)` |
 | 37 modules built on shipped config | `python -m houndmind_ai --dry-run` -> `Dry run: 37 modules built, nothing started, no tick` (exit 0) |
 | No board -> pi4 profile fallback | dry-run stderr `No Raspberry Pi board detected; using the 'pi4' profile` |
 | Shipped config is valid | `python -m tools.validate_config` -> `0 error(s), 0 warning(s)` (exit 0) |
 | Schema is JSON Schema 2020-12 | `python -m tools.schema_export --indent 0` -> `{"$schema": "https://json-schema.org/draft/2020-12/schema", ...}` |
 | Venv Python 3.13.13 | `.venv-313\Scripts\python.exe --version` -> `Python 3.13.13` |
-| Installer flags | `docs/INSTALL.md:162-198` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
+| Installer flags | `docs/INSTALL.md:183-196` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
 | 25 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-27 |
 | Token at ~/.houndmind/api_token, port 8420 | `README.md` "Control plane"; `config/settings.jsonc` `api` block |
-| Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1010`) |
+| Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1090`) |
 
 ### Unverified
 
