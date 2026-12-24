@@ -1,0 +1,2 @@
+# Badge SVGs are byte-compared by scripts/badges.mjs --check, so keep their LF bytes on checkout.
+docs/badges/*.svg text eol=lf
