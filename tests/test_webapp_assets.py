@@ -29,6 +29,7 @@ __all__ = [
     "test_web_package_data_covers_every_asset_extension",
     "test_the_map_panel_can_delete_an_object_it_placed",
     "test_the_map_panel_shows_and_edits_a_selected_rooms_detail",
+    "test_the_room_run_chip_shows_scale_progress",
     "test_the_map_panel_exports_json_and_png_and_imports_a_document",
     "test_the_stylesheet_honours_the_hidden_attribute",
     "test_the_worker_is_registered_only_in_a_secure_context",
@@ -368,4 +369,25 @@ def test_the_map_panel_exports_json_and_png_and_imports_a_document() -> None:
     assert "delete next.dog" in importer, "a foreign pose must not become this dog's origin"
     assert "markDirty(true)" in importer, "an import is unsaved work until Save to device"
     assert panel.count('method: "PUT"') == 2, "only /map and /map/pose are written from this panel"
+
+
+def test_the_room_run_chip_shows_scale_progress() -> None:
+    """H8: the run chip reports progress and refusal from the published state, not state alone.
+
+    There is no browser here, so the guard is textual: it fails when the chip stops reading
+    `room_run.scale_progress`, drops the `min_ranges` counter, or stops keeping the scale
+    reason and the refusal in the tooltip.
+    """
+    panel = (WEB / "panels" / "map.js").read_text(encoding="utf-8")
+    update = panel[panel.index("const roomRun = store && store.room_run") :]
+
+    assert "roomRun.scale_progress" in update, "the room run chip stopped reading scale_progress"
+    assert "criteria" in update and "min_ranges" in update, (
+        "the room run chip must read the published min_ranges progress"
+    )
+    assert "ranges" in update, "the room run chip must show the ranges counter"
+    assert "roomRun.refusal" in update, "the refusal must stay on the chip"
+    assert "progress.reason" in update and "roomRun.reason" in update, (
+        "the tooltip must carry the scale reason beside the run reason"
+    )
 

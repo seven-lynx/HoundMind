@@ -499,8 +499,9 @@ still allowed to plan its way out — the room keeps the dog out, it does not tr
 **Run room (H6).** Select a room in `View` (the amber outline) and press **Run room**: the panel posts
 `{room_id, mode: "confirm"}` to `POST /map/room/run`, and the button reads **Stop room run** while the
 run is in flight (`/state.room_run` state `collecting` or `paused_outside_region`). The header chip
-reads `room run: <state> (<refusal>)` with the detail in its tooltip, and the run stops on its own when
-the stride is measured or a criterion refuses. The device needs a confirmed pose first (`Pose` mode,
+reads `room run: <state> <have>/<needed> ranges (<refusal>)` while it reports `scale_progress`, with
+the run reason and the scale reason in its tooltip, and the run stops on its own when the stride is
+measured or a criterion refuses. The device needs a confirmed pose first (`Pose` mode,
 **Confirm position**): a dead-reckoned pose answers `409 no_confirmed_pose` and the panel prints it
 instead of starting a walk the run cannot measure.
 

@@ -1987,9 +1987,20 @@ export const map = {
         const roomRun = store && store.room_run;
         if (roomRun && roomRun.state) {
           root.dataset.roomRunState = String(roomRun.state);
+          const progress = roomRun.scale_progress;
+          const criteria = progress && progress.criteria ? progress.criteria : null;
+          const ranges = criteria && criteria.min_ranges ? criteria.min_ranges : null;
+          const rangesText =
+            ranges && Number.isFinite(Number(ranges.have)) && Number.isFinite(Number(ranges.needed))
+              ? ` ${ranges.have}/${ranges.needed} ranges`
+              : "";
           const refusal = roomRun.refusal ? ` (${roomRun.refusal})` : "";
-          roomRunChip.textContent = `room run: ${roomRun.state}${refusal}`;
-          roomRunChip.title = String(roomRun.reason || "");
+          roomRunChip.textContent = `room run: ${roomRun.state}${rangesText}${refusal}`;
+          const details = [
+            roomRun.reason,
+            progress && progress.reason ? `scale: ${progress.reason}` : "",
+          ].filter(Boolean);
+          roomRunChip.title = details.join("; ");
           const running = roomRun.state === "collecting" || roomRun.state === "paused_outside_region";
           roomRunButton.textContent = running ? "Stop room run" : "Run room";
         } else {

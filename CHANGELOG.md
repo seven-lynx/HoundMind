@@ -10,6 +10,13 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The Map console shows a selected room's detail and the room run's scale progress (H8 slice)** -
+  selecting a room in `View` fills the name and width/depth boxes and shows a `room:` chip with its
+  scale (`<w> x <d> cm`, or `not measured`) and the floor surface at its centre; **Update room**
+  writes the name and both dimensions in one Undo snapshot, and clearing both returns the room to
+  unmeasured. The room-run header chip now adds `<have>/<needed> ranges` from
+  `scale_progress.criteria.min_ranges` and keeps the refusal and scale reason in its tooltip; join
+  mode remains on H8.
 - **The room run, offline half (H6)** - `mapping/room_run.py` adds the pure `RoomRun` controller and
   `RoomRunModule`: `POST /map/room/run` (`move`) starts a patrol inside a drawn room with a confirmed
   pose, gates every forward through `step_inside_region` (`step_leaves_region`/`region_edge`), counts
