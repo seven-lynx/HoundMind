@@ -621,6 +621,12 @@ soak or touches the dog.
 
 ### Changed
 
+- **Dependabot watches the Python manifests beside the GitHub Actions pins** - `.github/dependabot.yml`
+  watched only `github-actions`, leaving `pyproject.toml` and the requirements mirrors without an
+  update or advisory watch. It now adds a weekly `pip` update at `/`, grouped as one reviewable pull
+  request, and `tests/test_dependency_mirrors.py` pins both watch blocks. `docs/TESTING.md` records
+  the watch and that a proposed update passes CI before merge; no dependency pin or constraint
+  changes.
 - **The docs index states its count from the tree, and a contract test pins it** - the intro said
   `Twenty-four documents` while the tables linked twenty-seven. It now states the docs index count
   (`Twenty-seven documents`) and `tests/test_docs_contract.py` compares the number with the linked
