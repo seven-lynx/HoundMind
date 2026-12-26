@@ -61,3 +61,17 @@ def test_the_lite_extra_stays_empty() -> None:
     """`lite` is deliberately empty: json5 and aiohttp are core dependencies, not extras."""
     assert _extras()["lite"] == []
     assert _mirror("requirements-lite.txt") == []
+
+
+def test_dependabot_watches_actions_and_python_weekly() -> None:
+    """The Python manifests need the same update watch the action pins already have."""
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    blocks = text.split("  - package-ecosystem:")[1:]
+    ecosystems: dict[str, str] = {}
+    for block in blocks:
+        name = block.splitlines()[0].strip().strip('"')
+        ecosystems[name] = block
+        assert 'interval: "weekly"' in block, f"{name} is not on a weekly schedule"
+        assert 'directory: "/"' in block, f"{name} does not watch the repository root"
+    assert {"github-actions", "pip"} <= set(ecosystems)
+    assert "groups:" in ecosystems["pip"] and 'patterns: ["*"]' in ecosystems["pip"]

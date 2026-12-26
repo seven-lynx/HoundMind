@@ -47,6 +47,15 @@ the ship guard uses; a finding names the file, line and rule and never the match
 in CI through `pytest`, closing the secrets scan of release-readiness RR-15 over the tracked tree
 and reachable history.
 
+## Dependency updates
+
+`.github/dependabot.yml` watches both the GitHub Actions pins and the Python manifests
+(`pyproject.toml`, `requirements.txt`, `requirements-dev.txt`) weekly at the repository root.
+Proposed bumps arrive as pull requests and must pass CI before merge; `tests/test_dependency_mirrors.py`
+pins both watch blocks so a manifest cannot lose its watch silently. `requirements-lite.txt` stays
+empty on purpose - the core dependencies live in `pyproject.toml` - so there is nothing for a bot to
+bump there.
+
 ## What CI cannot prove
 
 CI runs Python **3.11** on `ubuntu-latest`, with no hardware. That leaves four kinds of claim it

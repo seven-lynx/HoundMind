@@ -1,6 +1,7 @@
 # Action pins age silently until a GitHub runtime deprecation forces the bump, and the first signal
 # is an annotation on a run already broken by it (#138). Dependabot proposes them weekly, grouped so
-# the bumps arrive as one reviewable pull request instead of one per action.
+# the bumps arrive as one reviewable pull request instead of one per action. The Python manifests
+# (`pyproject.toml` and the requirements mirrors) get the same weekly grouped watch.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -9,4 +10,11 @@ updates:
       interval: "weekly"
     groups:
       actions:
+        patterns: ["*"]
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      python:
         patterns: ["*"]
