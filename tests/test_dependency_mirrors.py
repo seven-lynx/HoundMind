@@ -13,6 +13,8 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # `name[extras]>=1.2` -> `name`. The spec suffix is stripped on purpose: this compares which
@@ -67,30 +69,82 @@ def test_the_lite_extra_stays_empty() -> None:
 # the numpy one and `requirements.txt:20-22` the opencv one; `tests/test_installer_verify.py` carries
 # the same strings as fixtures for the version parser, which is not a guard on either manifest.
 _FROZEN_MAJORS = {
-    "numpy": (2, "requirements.txt:9-13"),
-    "opencv-contrib-python": (4.12, "requirements.txt:20-22"),
+    "numpy": ((2,), "requirements.txt:9-13"),
+    "opencv-contrib-python": ((4, 12), "requirements.txt:20-22"),
 }
 
 _SPEC = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\s*(?:\(?([<>=!~][^;]*))?")
+_BOUND = re.compile(r"<\s*(=)?\s*([0-9]+(?:\.[0-9]+)*)")
 
 
-def _upper_bound(spec: str) -> float:
-    """The `<N` or `<=N` bound of one requirement spec, as a float. No bound is a failure."""
+def _upper_bound(spec: str) -> tuple[tuple[int, ...], bool]:
+    """The `<N` or `<=N` bound of one spec: its segments and whether it excludes N.
+
+    Segments, not a float (#505): `4.100` orders after `4.12`, `4.1.99` parses at all, and the
+    operator survives, so `<=4.12` cannot pass for `<4.12`. No bound is a failure.
+    """
     match = _SPEC.match(spec)
     assert match, f"{spec!r} does not start with a package name"
     clause = match.group(1) or ""
-    bounds = re.findall(r"<\s*=?\s*([0-9]+(?:\.[0-9]+)*)", clause)
+    bounds = _BOUND.findall(clause)
     assert bounds, f"{spec!r} carries no upper bound"
-    return float(bounds[-1])
+    equals, version = bounds[-1]
+    return tuple(int(part) for part in version.split(".")), not equals
+
+
+# The shapes the float parser got wrong (#505): `<=` at the ceiling admits the version the
+# freeze forbids, `4.100` sorts before `4.12` once it is a float, and a third segment does not
+# parse at all. Each row is a verdict the parser owes, not a manifest it must agree with.
+@pytest.mark.parametrize(
+    ("spec", "segments", "is_exclusive"),
+    [
+        ("numpy<2", (2,), True),
+        ("numpy<=2", (2,), False),
+        ("opencv-contrib-python<4.1.99", (4, 1, 99), True),
+        ("opencv-contrib-python<4.100", (4, 100), True),
+        ("opencv-contrib-python>=1.0,<4.12", (4, 12), True),
+    ],
+)
+def test_the_upper_bound_keeps_the_operator_and_every_segment(
+    spec: str, segments: tuple[int, ...], is_exclusive: bool
+) -> None:
+    assert _upper_bound(spec) == (segments, is_exclusive)
+
+
+@pytest.mark.parametrize(
+    ("spec", "name"),
+    [
+        # A ceiling reached inclusively is inside the range the freeze forbids: 4.12+ declares
+        # numpy>=2, and numpy 2 is the dtype-size break itself (#242).
+        ("numpy<=2", "numpy"),
+        ("opencv-contrib-python<=4.12", "opencv-contrib-python"),
+        # A ceiling above the frozen one, as a later major and as a later segment of the same one.
+        ("numpy<3", "numpy"),
+        ("opencv-contrib-python<5.2", "opencv-contrib-python"),
+        ("opencv-contrib-python<4.100", "opencv-contrib-python"),
+    ],
+)
+def test_a_bound_that_admits_the_frozen_version_fails(spec: str, name: str) -> None:
+    with pytest.raises(AssertionError, match="#242"):
+        _frozen([spec], name, "a probe")
 
 
 def _frozen(specs: list[str], name: str, where: str) -> None:
     ceiling, reason = _FROZEN_MAJORS[name]
     pinned = [spec for spec in specs if _names([spec]) == {name}]
     assert pinned, f"{where} carries no {name} spec ({reason})"
-    bound = _upper_bound(pinned[0])
-    assert bound <= ceiling, (
-        f"{where} allows {name} up to {bound}, above {ceiling}: that undoes #242 ({reason})"
+    segments, is_exclusive = _upper_bound(pinned[0])
+    width = max(len(segments), len(ceiling))
+    padded = segments + (0,) * (width - len(segments))
+    held = ceiling + (0,) * (width - len(ceiling))
+    # `<4.12` holds; `<=4.12` does not, because 4.12 itself is the version #242 froze out.
+    holds = padded < held or (padded == held and is_exclusive)
+    clause = "<" if is_exclusive else "<="
+    version = ".".join(str(part) for part in segments)
+    ceiling_text = ".".join(str(part) for part in ceiling)
+    assert holds, (
+        f"{where} allows {name} {clause}{version}, which does not stay below {ceiling_text}: "
+        f"that undoes #242 ({reason})"
     )
 
 
