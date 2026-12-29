@@ -63,6 +63,49 @@ def test_the_lite_extra_stays_empty() -> None:
     assert _mirror("requirements-lite.txt") == []
 
 
+# The two bounds the camera stack holds against each other (#242). `requirements.txt:9-13` explains
+# the numpy one and `requirements.txt:20-22` the opencv one; `tests/test_installer_verify.py` carries
+# the same strings as fixtures for the version parser, which is not a guard on either manifest.
+_FROZEN_MAJORS = {
+    "numpy": (2, "requirements.txt:9-13"),
+    "opencv-contrib-python": (4.12, "requirements.txt:20-22"),
+}
+
+_SPEC = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\s*(?:\(?([<>=!~][^;]*))?")
+
+
+def _upper_bound(spec: str) -> float:
+    """The `<N` or `<=N` bound of one requirement spec, as a float. No bound is a failure."""
+    match = _SPEC.match(spec)
+    assert match, f"{spec!r} does not start with a package name"
+    clause = match.group(1) or ""
+    bounds = re.findall(r"<\s*=?\s*([0-9]+(?:\.[0-9]+)*)", clause)
+    assert bounds, f"{spec!r} carries no upper bound"
+    return float(bounds[-1])
+
+
+def _frozen(specs: list[str], name: str, where: str) -> None:
+    ceiling, reason = _FROZEN_MAJORS[name]
+    pinned = [spec for spec in specs if _names([spec]) == {name}]
+    assert pinned, f"{where} carries no {name} spec ({reason})"
+    bound = _upper_bound(pinned[0])
+    assert bound <= ceiling, (
+        f"{where} allows {name} up to {bound}, above {ceiling}: that undoes #242 ({reason})"
+    )
+
+
+def test_the_camera_stack_bounds_hold_in_the_full_extra() -> None:
+    """Dependabot's ignore rules stop the bot; they do not stop a person raising either pin."""
+    for name in _FROZEN_MAJORS:
+        _frozen(_extras()["full"], name, "pyproject.toml's full extra")
+
+
+def test_the_camera_stack_bounds_hold_in_the_mirror() -> None:
+    """`requirements.txt` is the install path that bypasses extras, so it needs the same bound."""
+    for name in _FROZEN_MAJORS:
+        _frozen(_mirror("requirements.txt"), name, "requirements.txt")
+
+
 def _update_blocks() -> dict[str, str]:
     """One entry per `updates` block, keyed by its ecosystem, from the committed text.
 
