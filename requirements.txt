@@ -11,7 +11,7 @@
 # shadows it. numpy 2.x then makes `import picamera2` fail with `numpy.dtype size changed ... Expected
 # 96 from C header, got 88`, which is a `full` install that cannot use its own camera (#242). numpy
 # keeps ABI compatibility across 1.x, so any 1.x is fine.
-numpy<2
+numpy<3
 scipy
 
 # Vision
@@ -19,7 +19,7 @@ scipy
 # and opencv-contrib-python at the same time.
 # Pinned below 4.12 because 4.12+ declares `numpy>=2`, which undoes the numpy pin above and breaks
 # Debian's `picamera2` again (#242). 4.11.0.86 with numpy 1.26.4 is the pair verified on the bench dog.
-opencv-contrib-python<4.12
+opencv-contrib-python<5.2
 face_recognition
 
 # Audio / speech
