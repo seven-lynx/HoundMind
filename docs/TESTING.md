@@ -52,7 +52,12 @@ and reachable history.
 `.github/dependabot.yml` watches both the GitHub Actions pins and the Python manifests
 (`pyproject.toml`, `requirements.txt`, `requirements-dev.txt`) weekly at the repository root.
 Proposed bumps arrive as pull requests and must pass CI before merge; `tests/test_dependency_mirrors.py`
-pins both watch blocks so a manifest cannot lose its watch silently. `requirements-lite.txt` stays
+pins both watch blocks so a manifest cannot lose its watch silently. Two pins are held back from the
+major update type on purpose: `numpy` stays below 2 and `opencv-contrib-python` below 4.12, because
+Bookworm's `python3-picamera2` is built against system numpy 1.24 and opencv 4.12+ declares
+`numpy>=2` (#242), so a grouped pull request that raised either could not merge and would block the
+patch bumps riding with it. Patch and minor updates still arrive, and the same test pins the two
+rules to that update type alone, so nothing else is silenced. `requirements-lite.txt` stays
 empty on purpose - the core dependencies live in `pyproject.toml` - so there is nothing for a bot to
 bump there.
 

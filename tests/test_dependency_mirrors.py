@@ -63,15 +63,56 @@ def test_the_lite_extra_stays_empty() -> None:
     assert _mirror("requirements-lite.txt") == []
 
 
+def _update_blocks() -> dict[str, str]:
+    """One entry per `updates` block, keyed by its ecosystem, from the committed text.
+
+    No YAML parser: `pyyaml` is not a dependency of this tree, and the shape asserted below is
+    two levels of indentation that a parser would only re-expose.
+    """
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    blocks: dict[str, str] = {}
+    for block in text.split("  - package-ecosystem:")[1:]:
+        blocks[block.splitlines()[0].strip().strip('"')] = block
+    return blocks
+
+
+def _ignore_rules(block: str) -> list[str]:
+    """The `ignore` list of one `updates` block, one stripped line per rule key."""
+    lines = block.splitlines()
+    if "    ignore:" not in lines:
+        return []
+    rules: list[str] = []
+    for line in lines[lines.index("    ignore:") + 1 :]:
+        if line.strip() == "":
+            continue
+        if not line.startswith("      "):
+            break
+        rules.append(line.strip().removeprefix("- "))
+    return rules
+
+
 def test_dependabot_watches_actions_and_python_weekly() -> None:
     """The Python manifests need the same update watch the action pins already have."""
-    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
-    blocks = text.split("  - package-ecosystem:")[1:]
-    ecosystems: dict[str, str] = {}
-    for block in blocks:
-        name = block.splitlines()[0].strip().strip('"')
-        ecosystems[name] = block
+    ecosystems = _update_blocks()
+    for name, block in ecosystems.items():
         assert 'interval: "weekly"' in block, f"{name} is not on a weekly schedule"
         assert 'directory: "/"' in block, f"{name} does not watch the repository root"
     assert {"github-actions", "pip"} <= set(ecosystems)
     assert "groups:" in ecosystems["pip"] and 'patterns: ["*"]' in ecosystems["pip"]
+
+
+def test_dependabot_stops_proposing_the_two_frozen_majors() -> None:
+    """numpy 2.x and opencv 4.12+ undo each other on the target device (#242, #501).
+
+    The weekly pip watch groups every update into one pull request, so a major it proposes on
+    either pin rides on top of a mergeable patch bump and the group cannot land at all: PR #500
+    did exactly that. The rules below are the majors alone, so a patch or minor still arrives.
+    """
+    block = _update_blocks()["pip"]
+    assert "#242" in block, "the ignore rules do not say why the majors are held back"
+    assert _ignore_rules(block) == [
+        'dependency-name: "numpy"',
+        'update-types: ["version-update:semver-major"]',
+        'dependency-name: "opencv-contrib-python"',
+        'update-types: ["version-update:semver-major"]',
+    ]

@@ -621,6 +621,14 @@ soak or touches the dog.
 
 ### Changed
 
+- **Dependabot stops proposing the numpy and opencv majors the Pi camera stack forbids (#501)** -
+  the weekly `pip` group raised `numpy<2` -> `numpy<3` and `opencv-contrib-python<4.12` ->
+  `opencv-contrib-python<5.2` on 2026-12-25 (PR #500), and neither can merge: Bookworm's
+  `python3-picamera2` is built against system numpy 1.24 and opencv 4.12+ declares `numpy>=2`
+  (#242). `.github/dependabot.yml` now ignores `version-update:semver-major` for those two names
+  and nothing else, so patch and minor bumps still arrive unblocked, and
+  `tests/test_dependency_mirrors.py` pins the rules to that update type. `docs/TESTING.md` records
+  the reason beside the watch.
 - **The dev extra pins ruff at 0.17.8, and the mirror moves with it** - `pyproject.toml` and
   `requirements-dev.txt` carried `ruff==0.17.4`, the patch line Dependabot proposed on 2026-12-25.
   Both now pin `ruff==0.17.8` together with the literal at `tests/test_dependency_mirrors.py:56`,

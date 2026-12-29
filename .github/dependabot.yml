@@ -18,3 +18,14 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    # The majors on these two are not drift and must not be proposed. `requirements.txt:9-13` keeps
+    # numpy below 2 because Bookworm's `python3-picamera2` is compiled against system numpy 1.24 and
+    # the venv runs with `--system-site-packages`, so numpy 2.x breaks `import picamera2`; 4.12+ of
+    # opencv declares `numpy>=2` and undoes that pin, which `requirements.txt:20-22` holds down. A
+    # grouped PR that raises either cannot merge, and it blocks the patch bumps riding with it,
+    # which is exactly what PR #500 did. Patch and minor updates still arrive (#242, #501).
+    ignore:
+      - dependency-name: "numpy"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "opencv-contrib-python"
+        update-types: ["version-update:semver-major"]
