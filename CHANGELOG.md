@@ -621,6 +621,11 @@ soak or touches the dog.
 
 ### Changed
 
+- **The dev extra pins ruff at 0.17.8, and the mirror moves with it** - `pyproject.toml` and
+  `requirements-dev.txt` carried `ruff==0.17.4`, the patch line Dependabot proposed on 2026-12-25.
+  Both now pin `ruff==0.17.8` together with the literal at `tests/test_dependency_mirrors.py:56`,
+  so the guard still proves the two files agree; `ruff check src` is clean on the new version. No
+  other dependency or constraint changes.
 - **Dependabot watches the Python manifests beside the GitHub Actions pins** - `.github/dependabot.yml`
   watched only `github-actions`, leaving `pyproject.toml` and the requirements mirrors without an
   update or advisory watch. It now adds a weekly `pip` update at `/`, grouped as one reviewable pull
