@@ -53,8 +53,8 @@ def test_the_dev_extra_and_its_mirror_carry_the_same_packages() -> None:
 def test_the_ruff_pin_is_identical_in_both_files() -> None:
     """A bare `ruff` in the mirror is the drift the exact pin exists to prevent."""
     pinned = [spec for spec in _extras()["dev"] if _names([spec]) == {"ruff"}]
-    assert pinned == ["ruff==0.17.4"]
-    assert "ruff==0.17.4" in _mirror("requirements-dev.txt")
+    assert pinned == ["ruff==0.17.8"]
+    assert "ruff==0.17.8" in _mirror("requirements-dev.txt")
 
 
 def test_the_lite_extra_stays_empty() -> None:
