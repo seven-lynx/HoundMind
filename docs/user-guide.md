@@ -55,10 +55,10 @@ logging (`README.md:7`, `README.md:5-7`).
 - **Install (recommended, on the Pi)**: `bash scripts/install_houndmind.sh`. It reads the board from
   the device tree, refuses a Pi 3, installs vendor libraries (robot-hat, vilib, pidog) and HoundMind
   into one venv (`README.md` "Installer Quickstart").
-  - Installer flags (`docs/INSTALL.md:183-196`): `--preset auto|lite|full` (default `auto`; Pi 4
+  - Installer flags (`docs/INSTALL.md:184-197`): `--preset auto|lite|full` (default `auto`; Pi 4
     -> full, Pi 5 -> lite), `--run-i2samp` (run PiDog audio setup), `--auto-system-deps` (apt
     install build deps), `--build-rtabmap` (clone/build RTAB-Map, slow).
-  - Env: `RUN_I2SAMP=1` enables audio setup non-interactively (`docs/INSTALL.md:200`).
+  - Env: `RUN_I2SAMP=1` enables audio setup non-interactively (`docs/INSTALL.md:201`).
 - **Developer install**: `pip install -e .[lite]` or `.[full]`; or run from a checkout with
   `PYTHONPATH=src` (`README.md` "Developer installation").
 - **Check the install works**:
@@ -328,8 +328,8 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
   SILENT verdict is that defect, not evidence against a fresh install (`docs/TOOLS.md` section 15).
 - **Decision JSONL is off by default** (about 9 MB/hour at 10 Hz, `docs/LOGGING.md:22`); turn it on
   before you need it.
-- **Uninstall/cleanup**: no packaged uninstall; remove the venv and `~/.houndmind/` and the
-  `data/`/`logs/` files it wrote.
+- **Uninstall/cleanup**: no packaged uninstall; see [Uninstalling](INSTALL.md#uninstalling) in the
+  install guide - stop and disable the service, then remove the checkout and `~/.houndmind/`.
 
 ## 11. For skill authors
 
@@ -364,7 +364,7 @@ Common refusals and failures (`README.md` "Troubleshooting (Quick)", `docs/TOOLS
 | Shipped config is valid | `python -m tools.validate_config` -> `0 error(s), 0 warning(s)` (exit 0) |
 | Schema is JSON Schema 2020-12 | `python -m tools.schema_export --indent 0` -> `{"$schema": "https://json-schema.org/draft/2020-12/schema", ...}` |
 | Venv Python 3.13.13 | `.venv-313\Scripts\python.exe --version` -> `Python 3.13.13` |
-| Installer flags | `docs/INSTALL.md:183-196` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
+| Installer flags | `docs/INSTALL.md:184-197` (`--preset`, `--run-i2samp`, `--auto-system-deps`, `--build-rtabmap`); `scripts/install_houndmind.sh:52,70` |
 | 27 device CLIs | `src/tools/` listing; `docs/TOOLS.md` sections 3-29 |
 | Token at ~/.houndmind/api_token, port 8420 | `README.md` "Control plane"; `config/settings.jsonc` `api` block |
 | Decision JSONL ~9 MB/hour at 10 Hz | `docs/LOGGING.md:22` (also `docs/FEATURES_GUIDE.md:1094`) |

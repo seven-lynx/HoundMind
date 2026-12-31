@@ -223,6 +223,37 @@ def test_brand_baseline_is_documented_and_pinned() -> None:
     for name in ("icon-192.png", "icon-512.png", "favicon.ico"):
         asset = WEB / name
         assert asset.is_file() and asset.stat().st_size > 0, f"web console icon missing: {name}"
+def test_uninstall_is_documented() -> None:
+    """RR-09: docs/INSTALL.md documents uninstall, and the user guide points at it."""
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "## Uninstalling" in install, "docs/INSTALL.md has no Uninstalling section"
+    assert "[Uninstalling](#uninstalling)" in install, "Contents list does not link Uninstalling"
+    for needle in (
+        "sudo systemctl disable --now houndmind",
+        "/etc/systemd/system/houndmind.service",
+        "rm -rf ~/HoundMind",
+        "rm -rf ~/.houndmind",
+        "places/views/",
+        "api_token",
+        "~/pidog/sounds",
+        "dtoverlay=hifiberry-dac",
+    ):
+        assert needle in install, f"docs/INSTALL.md uninstall instructions omit {needle}"
+    guide = (DOCS / "user-guide.md").read_text(encoding="utf-8")
+    assert "INSTALL.md#uninstalling" in guide, "user guide does not point at the Uninstalling section"
+
+
+def test_uninstall_clean_env_proof_is_recorded() -> None:
+    """RR-09: a dated clean-environment run records install, run and uninstall."""
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "### Clean-environment proof (2026-12-23)" in install, "dated clean-env proof is missing"
+    for needle in (
+        "pip install --ignore-requires-python",
+        "houndmind_ai.main --dry-run",
+        "pip uninstall -y houndmind",
+        "ModuleNotFoundError: No module named 'houndmind_ai'",
+    ):
+        assert needle in install, f"clean-environment proof omits {needle}"
 
 
 def test_every_relative_link_resolves() -> None:

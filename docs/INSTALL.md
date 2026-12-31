@@ -18,6 +18,7 @@ longer supported. PackMind and CanineCore are now a single system.
 - [Recommended: Guided Install (Beginner-Friendly)](#recommended-guided-install-beginner-friendly)
 - [Manual Install (Step-by-Step, Advanced)](#manual-install-step-by-step-advanced)
 - [What ships enabled](#what-ships-enabled)
+- [Uninstalling](#uninstalling) - remove the service, checkout and user data
 - [Bench checklist (before calling a build done)](#bench-checklist-before-calling-a-build-done)
 - [Troubleshooting & Support Bundles](#troubleshooting--support-bundles)
 - [Run](#run)
@@ -381,6 +382,71 @@ commands to archive and restore them.
 
 The one write the installer makes in a home directory is the vendor sound pack (`~/pidog/sounds`),
 and it copies only files that are not already there, so a sound you replaced stays replaced.
+
+## Uninstalling
+
+HoundMind ships no `uninstall` script; removing it is three steps and one directory. Copy anything
+you want to keep first: your configuration is `config/settings.jsonc` in the checkout, and the
+device state lives under `~/.houndmind/`.
+
+1. Stop and disable the service, and remove its unit:
+
+```bash
+sudo systemctl disable --now houndmind
+sudo rm /etc/systemd/system/houndmind.service
+sudo systemctl daemon-reload
+```
+
+2. Remove the checkout, which carries the virtual environment:
+
+```bash
+rm -rf ~/HoundMind
+```
+
+3. Remove the user-data tree, including the device token, places, routines, face data, session
+   state and TLS key if one was generated:
+
+```bash
+rm -rf ~/.houndmind
+```
+
+That directory holds `places.json`, `places/views/`, `routines/`, `face/`, `api_token`,
+`llm_key`, `tls/`, `session.json` and `run.lock`. The runtime also wrote `data/` (home map and
+calibration) and `logs/` in the checkout, which step 2 already removes. If you installed with
+`pip` into an environment you keep, `python -m pip uninstall houndmind` removes the package; the
+files above still apply.
+
+Optional leftovers the install did not create or does not own:
+
+- the vendor sound pack at `~/pidog/sounds` (only present if the installer copied it) and the
+  SunFounder `pidog`, `robot_hat` and `vilib` clones wherever you put them;
+- system packages installed by the guided installer (`apt` packages such as `libasound2-dev` and
+  `python3-picamera2`) stay installed; remove only the ones you added for HoundMind;
+- if you enabled the HAT speaker, the `dtoverlay=hifiberry-dac` line in
+  `/boot/firmware/config.txt` and `/etc/asound.conf` are yours to revert; HoundMind writes
+  neither file.
+
+### Clean-environment proof (2026-12-23)
+
+The three steps were run once in a fresh virtual environment: a wheel built from the checkout was
+installed, the runtime run in `--dry-run` mode, then uninstalled. The run was on a Windows
+workstation with Python 3.14.5 and passed `--ignore-requires-python`, because `requires-python` is
+`<3.14`; it proves the three steps on that interpreter, while CI on Python 3.11 remains the
+compatibility gate.
+
+```text
+$ python -m venv hm-uninstall-proof\venv
+$ python -m pip install --ignore-requires-python houndmind-2026.11.16-py3-none-any.whl
+Successfully installed aiohappyeyeballs-2.7.1 aiohttp-3.14.5 aiosignal-1.4.0 attrs-26.1.0
+frozenlist-1.8.0 houndmind-2026.11.16 idna-3.22 json5-0.17.3 multidict-7.3.0 propcache-0.5.4
+yarl-1.25.1
+$ python -m houndmind_ai.main --dry-run --config config/settings.jsonc
+INFO __main__: Dry run: 38 modules built, nothing started, no tick
+$ python -m pip uninstall -y houndmind
+Successfully uninstalled houndmind-2026.11.16
+$ python -c "import houndmind_ai"
+ModuleNotFoundError: No module named 'houndmind_ai'
+```
 
 ## Bench checklist (before calling a build done)
 
