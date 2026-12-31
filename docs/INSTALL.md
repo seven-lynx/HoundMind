@@ -19,6 +19,7 @@ longer supported. PackMind and CanineCore are now a single system.
 - [Manual Install (Step-by-Step, Advanced)](#manual-install-step-by-step-advanced)
 - [What ships enabled](#what-ships-enabled)
 - [Uninstalling](#uninstalling) - remove the service, checkout and user data
+- [Rolling back an upgrade](#rolling-back-an-upgrade) - return to the previous release and restore the pre-upgrade config
 - [Bench checklist (before calling a build done)](#bench-checklist-before-calling-a-build-done)
 - [Troubleshooting & Support Bundles](#troubleshooting--support-bundles)
 - [Run](#run)
@@ -447,6 +448,80 @@ Successfully uninstalled houndmind-2026.11.16
 $ python -c "import houndmind_ai"
 ModuleNotFoundError: No module named 'houndmind_ai'
 ```
+
+## Rolling back an upgrade
+
+Rollback returns the checkout to the previous tag and restores the files an upgrade could have
+changed. It is not a data migration: the older build reads the same `~/.houndmind/` tree, and it
+refuses any config key the newer build added by name, so the pre-upgrade `config/settings.jsonc` is
+part of the rollback.
+
+1. Stop the service and back up the configuration and user data:
+
+```bash
+sudo systemctl stop houndmind
+cp config/settings.jsonc config/settings.jsonc.bak
+cp -a ~/.houndmind ~/.houndmind.bak
+```
+
+2. Return the checkout to the previous release and re-run the installer:
+
+```bash
+git -C ~/HoundMind checkout v2026.11.16
+cd ~/HoundMind && scripts/install_houndmind.sh
+```
+
+3. Restore the pre-upgrade configuration and user data:
+
+```bash
+cp config/settings.jsonc.bak config/settings.jsonc
+rm -rf ~/.houndmind && cp -a ~/.houndmind.bak ~/.houndmind
+```
+
+4. Start the service and check its journal:
+
+```bash
+sudo systemctl start houndmind
+journalctl -u houndmind -n 20 --no-pager
+```
+
+A config left over from the newer build fails at load with an error naming the key it does not
+know (for example `settings.localization.confidence_floor` on `v2026.11.16`), and a clean start
+after step 4 confirms both the old build and the restored data.
+
+### Rollback proof (2026-12-23)
+
+The data half of the rollback was exercised against a v2026.11.16 user-data tree on a Windows
+workstation with Python 3.14.5 (`.venv-dev`), outside `requires-python` (`>=3.11,<3.14`), so the
+run proves the data path while CI on 3.11 remains the compatibility gate. The v2026.11.16 tag was
+exported with `git archive -o old.zip v2026.11.16`; its `config/settings.jsonc` and a
+`~/.houndmind/` tree holding one routine (`minimal`), one place (`kitchen`), `api_token` and
+`session.json` were loaded through the public loaders (`load_config`, `RoutineStore.load`,
+`PlaceStore.load`) first with the v2026.11.16 code, then with the current checkout, then with the
+v2026.11.16 code again. The `~/.houndmind/` files hashed identically after the current checkout's
+read, and a config carrying the newer `settings.localization.confidence_floor` key was refused by
+name:
+
+```text
+v2026.11.16 before upgrade
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+current checkout
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+v2026.11.16 after rollback
+loaded profile pi4 sections 32
+routines ['minimal'] refusals 0
+places ['kitchen'] refusals 0
+v2026.11.16 with the newer config
+configuration has 1 problem(s):
+  - config.settings.localization: unknown key; it would be ignored (did you mean 'calibration'?)
+```
+
+The service stop, checkout and installer steps are device commands; only the data and config half
+of the rollback was exercised here.
 
 ## Bench checklist (before calling a build done)
 
