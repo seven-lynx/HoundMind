@@ -166,6 +166,15 @@ def test_backup_guide_covers_user_data() -> None:
     assert "BACKUP.md" in INDEX.read_text(encoding="utf-8"), "docs/BACKUP.md is not indexed"
     install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
     assert "BACKUP.md" in install, "docs/INSTALL.md does not link docs/BACKUP.md"
+def test_release_artifacts_are_documented_as_unsigned() -> None:
+    """RR-17: no code signing, so the notes and install guide must say artifacts are unsigned."""
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    assert "unsigned" in unreleased.lower(), (
+        "CHANGELOG.md [Unreleased] does not say artifacts are unsigned"
+    )
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "unsigned" in install.lower(), "docs/INSTALL.md does not say artifacts are unsigned"
 
 
 def test_every_relative_link_resolves() -> None:
