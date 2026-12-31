@@ -126,6 +126,24 @@ def test_release_goals_checklist_names_a_proof_for_every_goal() -> None:
     for name in re.findall(r"tests/test_[a-z0-9_]+\.py", text):
         assert (REPO_ROOT / name).is_file(), f"release goals name a missing test file: {name}"
     assert "RELEASE_GOALS.md" in INDEX.read_text(encoding="utf-8"), "docs/RELEASE_GOALS.md is not indexed"
+def test_privacy_policy_covers_assistant_outbound_data() -> None:
+    """RR-16: the opt-in assistant's outbound data has a tracked, indexed policy."""
+    privacy = DOCS / "PRIVACY.md"
+    assert privacy.is_file(), "docs/PRIVACY.md is missing"
+    text = privacy.read_text(encoding="utf-8")
+    assert "Status: **reference**" in text
+    for needle in (
+        "modules.assistant",
+        "settings.assistant.base_url",
+        "settings.assistant.system_prompt",
+        "settings.assistant.api_key_env",
+        "settings.assistant.api_key_path",
+        "settings.voice_assistant.stt.backend",
+        "settings.voice_assistant.stt.vosk_model_path",
+        "device token",
+    ):
+        assert needle in text, f"docs/PRIVACY.md does not mention {needle}"
+    assert "PRIVACY.md" in INDEX.read_text(encoding="utf-8"), "docs/PRIVACY.md is not indexed"
 
 
 def test_every_relative_link_resolves() -> None:
