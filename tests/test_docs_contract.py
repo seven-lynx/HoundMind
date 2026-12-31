@@ -81,6 +81,7 @@ _NUMBER_WORDS = {
     27: "Twenty-seven",
     28: "Twenty-eight",
     29: "Twenty-nine",
+    30: "Thirty",
 }
 INDEX_COUNT = re.compile(r"^([A-Z][a-z]+(?:-[a-z]+)?) documents plus one reference set", re.MULTILINE)
 
@@ -144,6 +145,27 @@ def test_privacy_policy_covers_assistant_outbound_data() -> None:
     ):
         assert needle in text, f"docs/PRIVACY.md does not mention {needle}"
     assert "PRIVACY.md" in INDEX.read_text(encoding="utf-8"), "docs/PRIVACY.md is not indexed"
+def test_backup_guide_covers_user_data() -> None:
+    """RR-32: backup and restore of config, places, routines and face data is documented."""
+    backup = DOCS / "BACKUP.md"
+    assert backup.is_file(), "docs/BACKUP.md is missing"
+    text = backup.read_text(encoding="utf-8")
+    assert "Status: **guide**" in text
+    for needle in (
+        "config/settings.jsonc",
+        "data/home_map.json",
+        "data/calibration.json",
+        "~/.houndmind/places.json",
+        "~/.houndmind/places/views/",
+        "~/.houndmind/routines/",
+        "~/.houndmind/face/",
+        "systemctl stop houndmind",
+        "systemctl start houndmind",
+    ):
+        assert needle in text, f"docs/BACKUP.md does not mention {needle}"
+    assert "BACKUP.md" in INDEX.read_text(encoding="utf-8"), "docs/BACKUP.md is not indexed"
+    install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+    assert "BACKUP.md" in install, "docs/INSTALL.md does not link docs/BACKUP.md"
 
 
 def test_every_relative_link_resolves() -> None:
@@ -367,4 +389,5 @@ def test_no_docs_heading_carries_emoji() -> None:
             if match and _title_has_emoji(match.group(1)):
                 problems.append(f"{label(page)}:{number}")
     assert problems == [], f"docs heading with an emoji: {problems}"
+
 
