@@ -312,6 +312,10 @@ export const map = {
     let cursorPoint = null;
     let selected = null;
     let measured = {};
+    // The surface the runtime is using for its step (M4, #308): `odometry.surface` as `GET /map`
+    // publishes it, or the empty string when nobody has picked one. Kept here so the picker opens on
+    // the surface the dog is actually walking on rather than on its first option.
+    let pickedSurface = "";
     // H8: Join mode picks two drawn doorways, asks the device to propose the joint, and adds the
     // confirmed proposal to `document.joints` as one Undo step (unsaved until Save to device).
     let joinFirst = null;
@@ -440,6 +444,29 @@ export const map = {
     function refreshSurface() {
       const value = measured[surfacePick.value];
       surfaceCm.textContent = Number.isFinite(value) ? `${value} cm measured` : "not measured";
+    }
+
+    // Picking a surface is a change to what the dog computes with, not a local highlight: the route
+    // writes `odometry.surface`, so dead reckoning uses that surface's measured stride instead of the
+    // assumed `step_cm` (#308). A refused pick says why and puts the control back on the surface the
+    // dog is really using, rather than leaving the panel showing a pick that never landed.
+    async function pickSurface() {
+      const wanted = surfacePick.value;
+      error.textContent = "";
+      try {
+        const answer = await api("/map/surface", {
+          method: "PUT",
+          body: JSON.stringify({ surface: wanted }),
+        });
+        pickedSurface = answer && typeof answer.surface === "string" ? answer.surface : wanted;
+      } catch (err) {
+        surfacePick.value = pickedSurface;
+        error.textContent =
+          err.status === 409
+            ? "the settings file changed on the device - reload the page and pick again"
+            : errorText(err);
+      }
+      refreshSurface();
     }
 
     function refreshKeepOut() {
@@ -2042,6 +2069,11 @@ export const map = {
           payload && payload.surface_step_cm && typeof payload.surface_step_cm === "object"
             ? payload.surface_step_cm
             : {};
+        // The pick the dog is walking on, published beside the table: the control opens on it, so a
+        // reload never shows a surface the runtime is not using (#308).
+        pickedSurface = payload && typeof payload.surface === "string" ? payload.surface : "";
+        if (pickedSurface) surfacePick.value = pickedSurface;
+        refreshSurface();
         // M5: the runtime's pose, swapped into this frame by the route, or null when the dog cannot
         // place itself - in which case the last confirmed `document.dog` is still worth drawing.
         livePose = payload && payload.pose ? payload.pose : null;
@@ -2134,7 +2166,9 @@ export const map = {
       if (!preview || preview.valid !== true || !preview.goal_cm) return;
       goTo([Number(preview.goal_cm.x_cm) || 0, Number(preview.goal_cm.y_cm) || 0]);
     });
-    surfacePick.addEventListener("change", refreshSurface);
+    surfacePick.addEventListener("change", () => {
+      pickSurface();
+    });
 
     for (const name of LAYERS) {
       const box = root.querySelector(`#mp-layer-${name}`);

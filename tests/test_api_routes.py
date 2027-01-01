@@ -125,6 +125,7 @@ FROZEN_ROUTES: tuple[tuple[str, str, str | None], ...] = (
     ("GET", "/api/v1/scan", "state:read"),
     ("GET", "/api/v1/map", "state:read"),
     ("PUT", "/api/v1/map", "config"),
+    ("PUT", "/api/v1/map/surface", "config"),
     ("PUT", "/api/v1/map/pose", "move"),
     ("POST", "/api/v1/map/go", "move"),
     ("POST", "/api/v1/map/room/run", "move"),
@@ -953,7 +954,9 @@ def test_the_map_route_reports_nothing_until_a_cell_is_filled(tmp_path) -> None:
             "pose": None,
             # No walk has been recorded yet, and an empty trail is an answer too (M6).
             "trail": [],
-            # The measured step table rides beside the document (M4), `{}` until someone calibrates.
+            # The measured step table rides beside the document (M4), `{}` until someone calibrates,
+            # and the surface actually picked (#308) is `""` until somebody picks one.
+            "surface": "",
             "surface_step_cm": {},
         }
         assert disabled_body.pop("health")["loaded"] is False
@@ -963,6 +966,7 @@ def test_the_map_route_reports_nothing_until_a_cell_is_filled(tmp_path) -> None:
             "document": None,
             "pose": None,
             "trail": [],
+            "surface": "",
             "surface_step_cm": {},
         }
 

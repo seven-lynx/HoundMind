@@ -10,6 +10,14 @@ Current Release: v2026.11.16
 
 ### Added
 
+- **The Map console's surface picker reaches the dog (#308)** - picking a floor surface now sends
+  `PUT /api/v1/map/surface` (`config`) instead of painting a chip and nothing else:
+  `services/api_map.py::_map_surface` writes `odometry.surface` through the live config writer, so
+  dead reckoning uses that surface's measured `surface_step_cm` stride rather than the assumed
+  `step_cm`. `GET /map` publishes the picked name beside the measured table, so a reload opens the
+  picker on the surface the runtime is using; a name outside the vocabulary (`hardwood`, `carpet`,
+  `tile`, `rug`, `unknown`, plus every surface in `surface_step_cm`) is a `400` and writes nothing,
+  and a settings file that moved under the runtime is a `409` the panel springs back from.
 - **The Map console's Ref pair mode derives a room's `size_cm` from two reference points (H8)** -
   select a room, click two points whose real distance is known and type it in `reference cm`:
   `roomSizeFromPair` scales the drawn width x depth by the typed/drawn ratio and **Set scale**

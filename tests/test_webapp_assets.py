@@ -368,7 +368,9 @@ def test_the_map_panel_exports_json_and_png_and_imports_a_document() -> None:
     importer = panel[panel.index("function importDocument(") :]
     assert "delete next.dog" in importer, "a foreign pose must not become this dog's origin"
     assert "markDirty(true)" in importer, "an import is unsaved work until Save to device"
-    assert panel.count('method: "PUT"') == 2, "only /map and /map/pose are written from this panel"
+    assert panel.count('method: "PUT"') == 3, (
+        "only /map, /map/pose and /map/surface are written from this panel"
+    )
 
 
 def test_the_room_run_chip_shows_scale_progress() -> None:
