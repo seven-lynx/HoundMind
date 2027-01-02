@@ -30,7 +30,7 @@ CITED_LINES = {
     ("src/houndmind_ai/main.py", 279): "raise SystemExit(3)",
     ("docs/INSTALL.md", 185): "Optional flags:",
     ("docs/INSTALL.md", 202): "RUN_I2SAMP=1",
-    ("docs/FEATURES_GUIDE.md", 1094): "9 MB an hour",
+    ("docs/FEATURES_GUIDE.md", 1097): "9 MB an hour",
     ("docs/LOGGING.md", 22): "9 MB/hour at 10 Hz",
 }
 
@@ -43,7 +43,7 @@ GUIDE_CITATIONS = [
     "`pyproject.toml:40`",
     "`docs/INSTALL.md:185-198`",
     "`docs/INSTALL.md:202`",
-    "`docs/FEATURES_GUIDE.md:1094`",
+    "`docs/FEATURES_GUIDE.md:1097`",
     "`main.py:232,238`",
     "`main.py:250`",
     "`main.py:279`",

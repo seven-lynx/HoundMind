@@ -47,6 +47,8 @@ from houndmind_ai.mapping.rooms import (
     polyline_in_keep_out,
     room_label,
 )
+from houndmind_ai.services.auth import AuthError
+from houndmind_ai.services.config_writer import ConfigWriteError
 from houndmind_ai.services.http import _json_body, _number, _plane
 
 if TYPE_CHECKING:
@@ -56,6 +58,38 @@ logger = logging.getLogger(__name__)
 # One response has to be drawable on a phone, so the grid is capped. The cap keeps the cells with the
 # most hits: a map that outgrew it is exactly the one where the strong returns are worth keeping.
 _MAP_CELLS = 4000
+
+# The surfaces the picker draws, fixed here rather than taken from the console (#308). `step_scale`
+# is what odometry reads, and the panel's hatch table is the drawing of this list: a pick the runtime
+# would refuse is not offered, and a name this set does not hold is a `400` rather than a silent
+# config write nothing acts on. `surface_step_cm` adds to it, so a surface measured by
+# `tools.step_calibrate` is pickable without a code change.
+SURFACE_VOCABULARY: tuple[str, ...] = ("hardwood", "carpet", "tile", "rug", "unknown")
+
+
+def _surface_table(settings: dict[str, Any]) -> dict[str, float]:
+    """The measured centimetres per surface, with every value a number a panel would draw.
+
+    A zero, a negative or a string is "not measured", never a number: the panel cannot read the
+    config, so publishing an unusable value here is the only way it would ever see one.
+    """
+    odometry = settings.get("odometry")
+    measured_raw = odometry.get("surface_step_cm") if isinstance(odometry, dict) else None
+    surface_step_cm: dict[str, float] = {}
+    if isinstance(measured_raw, dict):
+        for name, value in measured_raw.items():
+            number = _number(value)
+            if number is not None and number > 0:
+                surface_step_cm[str(name)] = number
+    return surface_step_cm
+
+
+def _picked_surface(settings: dict[str, Any]) -> str:
+    """The surface `odometry.surface` names, or the empty string when none is picked."""
+    odometry = settings.get("odometry")
+    picked = odometry.get("surface") if isinstance(odometry, dict) else None
+    return picked.strip() if isinstance(picked, str) else ""
+
 
 
 def _map_document(context) -> dict[str, Any] | None:
@@ -226,14 +260,8 @@ async def _map(request: web.Request) -> web.Response:
     # The console names a surface; what that surface *measures* was decided by `tools.step_calibrate`
     # and lives in the config, which the panel cannot read. Publishing the table here is what lets the
     # map say "hardwood - 18.4 cm measured" instead of offering a vocabulary with no values behind it.
-    odometry = all_settings.get("odometry") if isinstance(all_settings, dict) else None
-    measured_raw = odometry.get("surface_step_cm") if isinstance(odometry, dict) else None
-    surface_step_cm: dict[str, float] = {}
-    if isinstance(measured_raw, dict):
-        for name, value in measured_raw.items():
-            number = _number(value)
-            if number is not None and number > 0:
-                surface_step_cm[str(name)] = number
+    surface_step_cm = _surface_table(all_settings)
+    picked = _picked_surface(all_settings)
     document = _map_document(plane.context)
     grid_enabled = bool(settings.get("grid_enabled", True))
     grid = state.get("grid") if isinstance(state, dict) else None
@@ -247,6 +275,7 @@ async def _map(request: web.Request) -> web.Response:
                 "pose": _pose_in_document(plane.context),
                 "trail": _trail_in_document(plane.context),
                 "health": _map_health(plane.context),
+                "surface": picked,
                 "surface_step_cm": surface_step_cm,
             },
             headers={"Cache-Control": "no-store"},
@@ -281,6 +310,7 @@ async def _map(request: web.Request) -> web.Response:
             "pose": _pose_in_document(plane.context),
             "trail": _trail_in_document(plane.context),
             "health": _map_health(plane.context),
+            "surface": picked,
             "surface_step_cm": surface_step_cm,
         },
         headers={"Cache-Control": "no-store"},
@@ -391,6 +421,74 @@ async def _map_save(request: web.Request) -> web.Response:
     plane.context.set("home_map", wire)
     return web.json_response(
         {"rev": wire["meta"].get("rev"), "document": wire},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def _map_surface(request: web.Request) -> web.Response:
+    """Pick the floor surface the dog is walking on: `odometry.surface`, written (#308).
+
+    The picker in the Map panel used to be local state: it painted "18.4 cm measured" from
+    `surface_step_cm` and sent nothing, so a person could pick hardwood and watch dead reckoning keep
+    using the assumed `step_cm`. `resolve_step_cm` already prefers a measured surface when one exists;
+    it only ever needed to be told which surface - this route is that telling.
+
+    The body is `{"surface": "<name>"}`. The empty string is a pick, not a refusal: it is the shipped
+    "no surface chosen" and puts the pose back on the assumed step while still naming the surface.
+    A name outside `SURFACE_VOCABULARY` plus the measured table is a `400` that writes nothing, and a
+    settings file that moved under the runtime is the writer's own `409` - never a silent landing.
+    """
+    plane = _plane(request)
+    settings = plane.context.get("settings")
+    if not isinstance(settings, dict):
+        raise AuthError("unavailable", "no settings are loaded", status=503)
+
+    body = await _json_body(request)
+    if "surface" not in body:
+        return web.json_response(
+            {"error": "bad_request", "detail": "the body must carry a `surface` string"},
+            status=400,
+        )
+    raw = body.get("surface")
+    if not isinstance(raw, str):
+        return web.json_response(
+            {"error": "bad_request", "detail": "`surface` must be a string"}, status=400
+        )
+    surface = raw.strip()
+    known = set(SURFACE_VOCABULARY) | set(_surface_table(settings))
+    if surface and surface not in known:
+        return web.json_response(
+            {
+                "error": "bad_request",
+                "detail": "that surface is not in the picker's vocabulary",
+                "surface": surface,
+                "vocabulary": sorted(known),
+            },
+            status=400,
+        )
+
+    # Persist first, the rule `PATCH /config` follows: a refused write has to leave the live table
+    # untouched, so the file and the running process cannot disagree about what the dog computes
+    # with. `persisted: false` then means what it says - a runtime with no settings file applies in
+    # memory only and the answer says so.
+    persisted = False
+    if plane.config_path is not None:
+        try:
+            plane.persist_config({"odometry.surface": surface})
+        except ConfigWriteError as exc:
+            return web.json_response(
+                {"error": "conflict", "detail": exc.detail, "persisted": False},
+                status=exc.status,
+            )
+        persisted = True
+
+    odometry = settings.get("odometry")
+    if not isinstance(odometry, dict):
+        odometry = {}
+        settings["odometry"] = odometry
+    odometry["surface"] = surface
+    return web.json_response(
+        {"surface": surface, "persisted": persisted},
         headers={"Cache-Control": "no-store"},
     )
 

@@ -545,7 +545,14 @@ read the config, so `GET /map` publishes that table beside the document (see `do
 surface painted `hardwood` is then walked at the length someone measured on hardwood instead of the
 assumed one. Nothing is invented: no calibration, no number.
 
-**Needs** — `state:read`.
+The picker is not local state: changing it sends `PUT /api/v1/map/surface` with the name, the runtime
+writes `odometry.surface`, and the panel opens on the surface the dog is really using the next time it
+loads. A name the vocabulary does not offer is refused with a `400` and nothing is written; a settings
+file that changed on the device is a `409` and the control springs back, rather than leaving a pick
+that never landed. Clearing is not offered by the picker: an empty `odometry.surface` is "no surface
+chosen", which walks at the assumed `step_cm` and reports `step_cm_source: "assumed"`.
+
+**Needs** — `state:read` to draw the map, `config` to pick a surface.
 
 **If it looks wrong** — "no map" with *no sweep has filled a cell yet* means the mapper has recorded
 nothing; a device whose `mapping.grid_enabled` is off or whose map file is empty reads the same way,

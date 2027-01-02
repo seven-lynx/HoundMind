@@ -53,6 +53,7 @@ from houndmind_ai.services.api_map import (
     _map_preview,
     _map_room_run,
     _map_save,
+    _map_surface,
 )
 from houndmind_ai.services.api_people import (
     _people_clear,
@@ -123,6 +124,7 @@ ROUTES: tuple[tuple[str, str, str | None, Any], ...] = (
     ("GET", "/scan", "state:read", _scan),
     ("GET", "/map", "state:read", _map),
     ("PUT", "/map", "config", _map_save),
+    ("PUT", "/map/surface", "config", _map_surface),
     ("PUT", "/map/pose", "move", _map_pose),
     ("POST", "/map/go", "move", _map_go),
     ("POST", "/map/room/run", "move", _map_room_run),

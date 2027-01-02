@@ -307,7 +307,10 @@ The result is per surface, because a carpet eats a stride that hardwood does not
 names the floor the dog is on and `odometry.surface_step_cm` holds the measured values; the published
 pose carries `step_cm_source` — `"assumed"` or `"measured:<surface>"` — so a client can tell a
 measured constant from a guess, and a place anchor taught under one is not silently re-scaled by the
-other.
+other. The Map console's surface picker is one way that name is written: picking a surface sends
+`PUT /api/v1/map/surface`, and the runtime persists it as `odometry.surface` (see
+`docs/WEBAPP_GUIDE.md`); editing the key by hand does the same thing, with the same fallback to
+`step_cm` when the surface has no measured value.
 
 `--apply` is the clamped second step (#300). It takes the run's cycles, refuses fewer than five, refuses
 cycles more than 10 % apart, and then never moves the constant by more than **20 %** in one go — so a
